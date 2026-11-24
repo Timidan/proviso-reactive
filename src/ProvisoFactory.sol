@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.29;
+
+import { ProvisoExit, IVaultV2 } from "./ProvisoExit.sol";
+
+interface IVaultV2Factory {
+    function isVaultV2(address) external view returns (bool);
+}
+
+/// @notice One per chain. Anyone registers a Morpho Vault V2 they hold here and gets their own ProvisoExit, funded with
+/// the ETH they send, which pays for the callbacks it receives. The watcher on Reactive Network listens to these events.
+contract ProvisoFactory {
+    IVaultV2Factory public immutable MORPHO_FACTORY;
+    address public immutable CALLBACK_PROXY;
+    address public immutable WATCHER;
+    mapping(address owner => mapping(address vault => address)) public exitOf;
+
+    event Registered(address indexed owner, address indexed vault, address exit);
+    event Closed(address indexed owner, address indexed vault, address exit);
+
+    error NotVaultV2();
+    error AlreadyRegistered(address exit);
+    error NotExit();
+
+    constructor(IVaultV2Factory morphoFactory_, address callbackProxy_, address watcher_) {
+        MORPHO_FACTORY = morphoFactory_;
+        CALLBACK_PROXY = callbackProxy_;
+        WATCHER = watcher_;
+    }
+
+    /// @notice After this, approve the returned exit to spend your vault shares.
+    function register(address vault_, address[] calldata approved_, uint8 triggers_, uint256 maxPenalty_)
+        external
+        payable
+        returns (address exit)
+    {
+        // Only vaults Morpho's own factory created: anything else could emit fake changes on demand.
+        if (!MORPHO_FACTORY.isVaultV2(vault_)) revert NotVaultV2();
+        if (exitOf[msg.sender][vault_] != address(0)) revert AlreadyRegistered(exitOf[msg.sender][vault_]);
+        exit = address(
+            new ProvisoExit{ value: msg.value }(
+                CALLBACK_PROXY, WATCHER, IVaultV2(vault_), msg.sender, approved_, triggers_, maxPenalty_
+            )
+        );
+        exitOf[msg.sender][vault_] = exit;
+        emit Registered(msg.sender, vault_, exit);
+    }
+
+    /// @notice Called by an exit when its owner closes it.
+    function close(address owner_, address vault_) external {
+        if (msg.sender != exitOf[owner_][vault_]) revert NotExit();
+        delete exitOf[owner_][vault_];
+        emit Closed(owner_, vault_, msg.sender);
+    }
+}

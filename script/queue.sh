@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
-# Queue a 1,000,000 tUSDC collateral cap on the test vault for one token: ./script/queue.sh CBBTC  or  ./script/queue.sh AERO
+# Queue a change on a test vault as its curator.
+#   ./script/queue.sh <vault> collateral <token>   a 1,000,000 cap on a collateral token
+#   ./script/queue.sh <vault> adapter <address>    a new adapter
+#   ./script/queue.sh <vault> wait                 a 1-day wait on cap increases (down from 3)
+# Set RPC for Ethereum Sepolia; the default is Base Sepolia.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source .env; source deployments/testnet.env
-TOKEN=${!1}
-ID=$(cast abi-encode 'f(string,address)' collateralToken "$TOKEN")
-CALL=$(cast calldata 'increaseAbsoluteCap(bytes,uint256)' "$ID" 1000000000000)
-cast send --json --rpc-url "${BASE_RPC:-https://sepolia.base.org}" --private-key "$PRIVATE_KEY" "$VAULT" "submit(bytes)" "$CALL" | jq -r .transactionHash
+source .env
+case $2 in
+  collateral) CALL=$(cast calldata 'increaseAbsoluteCap(bytes,uint256)' "$(cast abi-encode 'f(string,address)' collateralToken "$3")" 1000000000000) ;;
+  adapter) CALL=$(cast calldata 'addAdapter(address)' "$3") ;;
+  wait) CALL=$(cast calldata 'decreaseTimelock(bytes4,uint256)' "$(cast sig 'increaseAbsoluteCap(bytes,uint256)')" 86400) ;;
+esac
+cast send --json --rpc-url "${RPC:-https://sepolia.base.org}" --private-key "$PRIVATE_KEY" "$1" 'submit(bytes)' "$CALL" | jq -r .transactionHash
