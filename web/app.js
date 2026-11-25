@@ -72,7 +72,7 @@ const h = (tag, attrs = {}, ...kids) => {
   return el;
 };
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-const link = (chain, kind, value, text) => h('a', { href: `${chain.explorer}/${kind}/${value}`, target: '_blank', rel: 'noopener' }, text ?? short(value));
+const link = (chain, kind, value, text) => h('a', { class: 'address', href: `${chain.explorer}/${kind}/${value}`, target: '_blank', rel: 'noopener' }, text ?? short(value));
 const when = (t) => new Date(Number(t) * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const span = (s) => {
   s = Math.abs(Number(s));
@@ -197,77 +197,82 @@ async function loadChain(chain) {
 
 const load = async () => (await Promise.all(net.chains.map(loadChain))).flat();
 
-/* ---------- ledger ---------- */
+/* ---------- ledger: three tables, like Proviso's own Queued now and History ---------- */
+
+const RESULT = { Exited: ['Exited', 'r-in'], ExitFailed: ['Exit failed', 'r-out'], Allowed: ['Allowed', 'r-none'] };
 
 function triggerWords(t) {
   return Object.entries(KIND).filter(([k]) => t & Number(k)).map(([, v]) => v.toLowerCase()).join(', ') || 'none';
 }
 
-function windowBar(queuedAt, executableAt, exitedAt) {
-  const total = Number(executableAt - queuedAt);
-  const pos = total > 0 ? Math.min(100, Math.max(0, (Number(exitedAt - queuedAt) / total) * 100)) : 100;
-  return h('div', { class: 'window', role: 'img',
-    'aria-label': `Queued ${when(queuedAt)}, takes effect ${when(executableAt)}, deposit left ${span(executableAt - exitedAt)} before` },
-    h('div', { class: 'track' }, h('div', { class: 'spare', style: `left:${pos}%` }), h('div', { class: 'left', style: `left:${pos}%` })),
-    h('div', { class: 'ends' }, h('span', {}, `Queued ${when(queuedAt)}`), h('span', {}, `Takes effect ${when(executableAt)}`)));
+const vaultCell = (g) => h('td', {}, vaultName(g), h('span', { class: 'meta' }, `${g.chain.name} · `, link(g.chain, 'address', g.vault)));
+const vaultName = (g) => g.info.name || `${g.info.symbol} vault`;
+const table = (heads, rows, empty) => rows.length
+  ? h('div', { class: 'tbl', role: 'region', tabindex: '0' }, h('table', {},
+    h('thead', {}, h('tr', {}, heads.map(([t, cls]) => h('th', { class: cls }, t)))), h('tbody', {}, rows)))
+  : h('p', { class: 'empty' }, empty);
+
+function exitsTable(groups) {
+  const events = groups.flatMap((g) => g.exits.flatMap((x) => x.events.map((e) => ({ g, x, e })))).sort((a, b) => Number(b.e.at - a.e.at));
+  return table([['When'], ['Vault'], ['Change'], ['Result'], ['To the owner', 'num'], ['Penalty', 'num'], ['Ahead of the change']],
+    events.map(({ g, e }) => {
+      const [word, cls] = RESULT[e.eventName];
+      const exited = e.eventName === 'Exited';
+      const queued = g.info.changes.find((c) => c.executableAt === e.args.executableAt && c.kind === e.args.kind);
+      const early = exited ? e.args.executableAt - e.args.exitedAt : 0n;
+      return h('tr', {},
+        h('td', {}, h('time', {}, when(e.at)), h('span', { class: 'meta' }, link(g.chain, 'tx', e.transactionHash, 'Transaction'))),
+        vaultCell(g),
+        h('td', {}, KIND[e.args.kind], e.label ? ` ${e.label}` : ''),
+        h('td', {}, h('span', { class: cls }, word),
+          e.eventName === 'Allowed' ? h('span', { class: 'meta' }, 'Approved, or not a trigger') : null,
+          e.eventName === 'ExitFailed' ? h('span', { class: 'meta' }, 'Over this owner’s highest penalty') : null),
+        h('td', { class: 'num mono' }, exited ? amount(e.args.assets, g.info.decimals, g.info.symbol) : ''),
+        h('td', { class: 'num mono' }, exited ? (e.args.penaltyShares > 0n ? amount(e.args.penaltyShares, 18, 'shares') : 'none') : ''),
+        h('td', { class: 'mono' }, early > 0n ? span(early) : '',
+          early > 0n && queued ? h('span', { class: 'meta' }, `of a ${span(e.args.executableAt - queued.queuedAt)} wait`) : null));
+    }), 'No exit has been told about a change yet.');
 }
 
-function eventRow(g, e) {
-  const { chain, info } = g;
-  const what = KIND[e.args.kind] + (e.label ? ` ${e.label}` : '');
-  const tx = link(chain, 'tx', e.transactionHash, 'Transaction');
-  if (e.eventName === 'Allowed') {
-    return h('li', { class: 'event' }, h('div', { class: 'line' }, h('strong', {}, 'Allowed'), h('span', {}, what), h('time', {}, when(e.at)), tx),
-      h('p', { class: 'note' }, 'On the approved list or not a trigger. The deposit stayed.'));
-  }
-  if (e.eventName === 'ExitFailed') {
-    return h('li', { class: 'event' }, h('div', { class: 'line' }, h('strong', { class: 'bad' }, 'Exit failed'), h('span', {}, what), h('time', {}, when(e.at)), tx),
-      h('p', { class: 'note' }, 'The vault could not pay out within this owner’s maximum penalty. The deposit stayed.'));
-  }
-  const queued = info.changes.find((c) => c.executableAt === e.args.executableAt && c.kind === e.args.kind);
-  const early = e.args.executableAt - e.args.exitedAt;
-  return h('li', { class: 'event' },
-    h('div', { class: 'line' }, h('strong', { class: 'good' }, 'Exited'), h('span', {}, what), h('time', {}, when(e.at)), tx),
-    h('p', { class: 'figures' },
-      h('span', {}, amount(e.args.assets, info.decimals, info.symbol), ' to the owner'),
-      e.args.penaltyShares > 0n ? h('span', {}, `${amount(e.args.penaltyShares, 18, 'shares')} paid as penalty`) : h('span', {}, 'no penalty'),
-      early > 0n ? h('span', {}, `${span(early)} before it could take effect`) : null),
-    queued ? windowBar(queued.queuedAt, e.args.executableAt, e.args.exitedAt) : null);
-}
-
-function vaultBlock(g) {
-  const { chain, info } = g;
+function queuedTable(groups) {
   const now = BigInt(Math.floor(Date.now() / 1000));
-  const pending = info.changes.filter((c) => c.pending);
-  return h('section', { class: 'vault' },
-    h('header', {},
-      h('h3', {}, info.name || `${info.symbol} vault`),
-      h('p', { class: 'meta' }, chain.name, ' · ', link(chain, 'address', g.vault), ' · lends ', info.symbol)),
-    pending.length ? h('div', { class: 'queue' }, h('h4', {}, 'Queued now'), h('ul', {}, pending.map((c) =>
-      h('li', {}, h('span', {}, KIND[c.kind] + (c.label ? ` ${c.label}` : '')),
-        h('span', {}, c.ready ? 'can take effect now' : `takes effect in ${span(c.executableAt - now)}`),
-        link(chain, 'tx', c.tx, 'Transaction'))))) : null,
-    g.exits.map((x) => h('div', { class: 'exit' },
-      h('div', { class: 'line' },
-        h('span', {}, 'Owner ', link(chain, 'address', x.owner)),
-        h('span', {}, 'Exit ', link(chain, 'address', x.exit)),
-        h('strong', { class: x.closed ? 'muted' : x.watched ? '' : 'bad' }, x.closed ? 'Closed' : x.watched ? 'Watched' : 'Not watched')),
-      h('p', { class: 'policy' },
-        `Leaves on ${triggerWords(x.triggers)}. `,
-        x.approved.length ? `Approved: ${x.approved.join(', ')}. ` : 'Nothing approved. ',
-        `Pays at most ${Number(formatUnits(x.maxPenalty, 16))}% penalty. `,
-        `${Number(formatUnits(x.balance, 18)).toFixed(4)} ETH left for callbacks.`),
-      x.events.length ? h('ol', { class: 'events' }, [...x.events].reverse().map((e) => eventRow(g, e))) : h('p', { class: 'note' }, 'No changes reported yet.'))));
+  const rows = groups.flatMap((g) => g.info.changes.filter((c) => c.pending).map((c) => ({ g, c }))).sort((a, b) => Number(a.c.executableAt - b.c.executableAt));
+  return table([['Can take effect'], ['Vault'], ['Change'], ['Queued']],
+    rows.map(({ g, c }) => h('tr', {},
+      h('td', {}, h('span', { class: 'mono' }, c.ready ? 'now' : `in ${span(c.executableAt - now)}`), h('span', { class: 'meta' }, when(c.executableAt))),
+      vaultCell(g),
+      h('td', {}, KIND[c.kind], c.label ? ` ${c.label}` : ''),
+      h('td', {}, h('time', {}, when(c.queuedAt)), h('span', { class: 'meta' }, link(g.chain, 'tx', c.tx, 'Transaction'))))),
+    'Nothing Proviso reads is queued on a watched vault.');
+}
+
+function watchingTable(groups) {
+  const rows = groups.flatMap((g) => g.exits.map((x) => ({ g, x })));
+  return table([['Exit'], ['Vault'], ['Leaves on'], ['Approved'], ['Highest penalty', 'num'], ['ETH for callbacks', 'num'], ['Watcher']],
+    rows.map(({ g, x }) => h('tr', {},
+      h('td', {}, link(g.chain, 'address', x.exit), h('span', { class: 'meta' }, 'Owner ', link(g.chain, 'address', x.owner))),
+      vaultCell(g),
+      h('td', { class: 'wrapcell' }, triggerWords(x.triggers)),
+      h('td', { class: 'wrapcell' }, x.approved.length ? x.approved.join(', ') : h('span', { class: 'r-none' }, 'nothing')),
+      h('td', { class: 'num mono' }, `${Number(formatUnits(x.maxPenalty, 16))}%`),
+      h('td', { class: 'num mono' }, Number(formatUnits(x.balance, 18)).toFixed(4)),
+      h('td', {}, x.closed ? h('span', { class: 'r-none' }, 'Closed') : x.watched ? h('span', { class: 'r-in' }, 'Watching') : h('span', { class: 'r-out' }, 'Not watching')))),
+    'No vault is registered yet.');
 }
 
 async function renderLedger() {
-  const el = $('#ledger');
-  el.replaceChildren(h('p', { class: 'note' }, 'Reading Base Sepolia, Ethereum Sepolia and Reactive Lasna…'));
+  const bodies = ['#exits-body', '#queued-body', '#watching-body'].map((s) => $(s));
+  $('#read-at').textContent = 'Reading Base Sepolia, Ethereum Sepolia and Reactive Lasna…';
   try {
     const groups = await load();
-    el.replaceChildren(...(groups.length ? groups.map(vaultBlock) : [h('p', { class: 'note' }, 'No vault is registered yet.')]));
+    bodies[0].replaceChildren(exitsTable(groups));
+    bodies[1].replaceChildren(queuedTable(groups));
+    bodies[2].replaceChildren(watchingTable(groups));
+    $('#read-at').textContent = `Read ${new Date().toLocaleTimeString(undefined, { timeStyle: 'short' })}`;
   } catch (e) {
-    el.replaceChildren(h('p', { class: 'bad' }, `Could not read the chains: ${e.shortMessage ?? e.message}`), h('button', { onclick: renderLedger }, 'Try again'));
+    $('#read-at').textContent = '';
+    bodies[0].replaceChildren(h('p', { class: 'empty' }, h('span', { class: 'r-out' }, `Could not read the chains: ${e.shortMessage ?? e.message}`), ' ',
+      h('button', { class: 'btn', onclick: renderLedger }, 'Try again')));
   }
 }
 
@@ -277,7 +282,7 @@ let wallet, account;
 const form = () => $('#setup');
 
 async function connect() {
-  if (!window.ethereum) return status('No browser wallet found. Install one, then reload.', 'bad');
+  if (!window.ethereum) return status('No browser wallet found. Install one, then reload.', 'r-out');
   const chain = net.chains.find((c) => c.id === Number($('#chain').value));
   wallet = createWalletClient({ chain: chainOf(chain), transport: custom(window.ethereum) });
   [account] = await wallet.requestAddresses();
@@ -305,8 +310,8 @@ async function checkVault() {
   const client = clients.get(chain.id);
   const vault = $('#vault').value.trim();
   const out = $('#policy');
-  if (!isAddress(vault)) return out.replaceChildren(h('p', { class: 'bad' }, 'Enter a vault address.'));
-  out.replaceChildren(h('p', { class: 'note' }, 'Reading the vault…'));
+  if (!isAddress(vault)) return out.replaceChildren(h('p', { class: 'r-out' }, 'Enter a vault address.'));
+  out.replaceChildren(h('p', { class: 'meta' }, 'Reading the vault…'));
   try {
     const info = await vaultInfo(client, chain, getAddress(vault));
     const n = Number(await client.readContract({ address: vault, abi: vaultAbi, functionName: 'adaptersLength' }));
@@ -339,25 +344,25 @@ async function checkVault() {
       h('p', {}, h('strong', {}, info.name || `${info.symbol} vault`), ` on ${chain.name}. `,
         account ? `You hold ${amount(value, info.decimals, info.symbol)}. ` : '',
         `New collateral caps wait ${span(wait)} before they can take effect.`),
-      wait === 0n ? h('p', { class: 'bad' }, 'This vault has no wait on new collateral, so an exit can only follow a change, not beat it.') : null,
-      pending.length ? h('p', { class: 'bad' }, `Already queued, so Proviso will not act on these: ${pending.map((c) => KIND[c.kind] + (c.label ? ` ${c.label}` : '')).join('; ')}. Decide on them yourself.`) : null,
+      wait === 0n ? h('p', { class: 'r-out' }, 'This vault has no wait on new collateral, so an exit can only follow a change, not beat it.') : null,
+      pending.length ? h('p', { class: 'r-out' }, `Already queued, so Proviso will not act on these: ${pending.map((c) => KIND[c.kind] + (c.label ? ` ${c.label}` : '')).join('; ')}. Decide on them yourself.`) : null,
       existing && existing !== ZERO
-        ? h('p', {}, 'You already registered this vault: exit ', link(chain, 'address', existing), '. ', h('button', { type: 'button', onclick: () => approve(chain, vault, existing) }, 'Approve shares again'))
+        ? h('p', {}, 'You already registered this vault: exit ', link(chain, 'address', existing), '. ', h('button', { type: 'button', class: 'btn', onclick: () => approve(chain, vault, existing) }, 'Approve shares again'))
         : null,
       h('fieldset', {}, h('legend', {}, 'Approved'),
         subjects.length ? subjects.map((s) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'approved', value: s.address, checked: '' }),
-          `${s.label} `, h('span', { class: 'muted' }, s.kind === 'adapter' ? 'adapter' : 'collateral it lends against now'))) : h('p', { class: 'note' }, 'The vault lends against nothing yet.'),
+          `${s.label} `, h('span', { class: 'meta' }, s.kind === 'adapter' ? 'adapter' : 'collateral it lends against now'))) : h('p', { class: 'meta' }, 'The vault lends against nothing yet.'),
         h('label', {}, 'Also approve', h('input', { id: 'extra', placeholder: 'Token or adapter addresses, comma separated', autocomplete: 'off' }))),
       h('fieldset', {}, h('legend', {}, 'Leave on'),
         Object.entries(KIND).map(([k, v]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'trigger', value: k, checked: '' }), v.toLowerCase(),
-          h('span', { class: 'muted' }, k === '4' ? ' on cap increases or new adapters' : ' not on the approved list')))),
+          h('span', { class: 'meta' }, k === '4' ? ' on cap increases or new adapters' : ' not on the approved list')))),
       h('div', { class: 'pair' },
         h('label', {}, 'Highest penalty to pay (%)', h('input', { id: 'penalty', type: 'number', min: '0', max: '2', step: '0.001', value: '1' })),
         h('label', {}, 'ETH for callbacks', h('input', { id: 'funding', type: 'number', min: chain.minFunding, step: '0.001', value: '0.003' }))),
-      h('button', { type: 'submit', class: 'primary', disabled: account ? null : '' }, account ? 'Register this vault' : 'Connect a wallet to register'),
+      h('button', { type: 'submit', class: 'btn primary', disabled: account ? null : '' }, account ? 'Register this vault' : 'Connect a wallet to register'),
     ].filter(Boolean));
   } catch (e) {
-    out.replaceChildren(h('p', { class: 'bad' }, `Not a Vault V2 this page can read: ${e.shortMessage ?? e.message}`));
+    out.replaceChildren(h('p', { class: 'r-out' }, `Not a Vault V2 this page can read: ${e.shortMessage ?? e.message}`));
   }
 }
 
@@ -367,7 +372,7 @@ async function register(ev) {
   const client = clients.get(chain.id);
   const vault = getAddress($('#vault').value.trim());
   const extra = $('#extra').value.split(',').map((s) => s.trim()).filter(Boolean);
-  if (extra.some((a) => !isAddress(a))) return status('One of the extra addresses is not an address.', 'bad');
+  if (extra.some((a) => !isAddress(a))) return status('One of the extra addresses is not an address.', 'r-out');
   const approved = [...form().querySelectorAll('input[name=approved]:checked')].map((i) => i.value).concat(extra);
   const triggers = [...form().querySelectorAll('input[name=trigger]:checked')].reduce((t, i) => t | Number(i.value), 0);
   const maxPenalty = BigInt(Math.round(Number($('#penalty').value) * 1e13)) * 1000n;
@@ -381,7 +386,7 @@ async function register(ev) {
     const exit = await client.readContract({ address: chain.factories[0], abi: factoryAbi, functionName: 'exitOf', args: [account, vault] });
     await approve(chain, vault, exit);
   } catch (e) {
-    status(e.shortMessage ?? e.message, 'bad');
+    status(e.shortMessage ?? e.message, 'r-out');
   }
 }
 
@@ -392,10 +397,10 @@ async function approve(chain, vault, exit) {
     status('Now approve the exit to spend your vault shares. It can only send them back to you.');
     const hash = await wallet.writeContract({ address: vault, abi: vaultAbi, functionName: 'approve', args: [exit, maxUint256] });
     await client.waitForTransactionReceipt({ hash });
-    $('#status').replaceChildren(h('p', { class: 'good' }, 'Registered and approved. The watcher picks it up within a minute. ', link(chain, 'address', exit, 'Your exit')));
+    $('#status').replaceChildren(h('p', { class: 'r-in' }, 'Registered and approved. The watcher picks it up within a minute. ', link(chain, 'address', exit, 'Your exit')));
     renderLedger();
   } catch (e) {
-    status(e.shortMessage ?? e.message, 'bad');
+    status(e.shortMessage ?? e.message, 'r-out');
   }
 }
 

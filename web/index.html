@@ -3,44 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Proviso</title>
+<title>Proviso Reactive</title>
 <meta name="description" content="Leaves a Morpho vault for you when its curator queues a change you never agreed to, before the change can take effect.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <header class="top">
-    <h1>Proviso</h1>
-    <p class="lede">Leaves a Morpho vault for you when its curator queues a change you never agreed to, before the change can take effect. Nothing of yours has to be running.</p>
-    <ol class="steps">
-      <li>You register your vault and the collateral you accept. You get your own exit contract on the vault’s chain.</li>
-      <li>A watcher on Reactive Network reads every change the curator queues: a new collateral, a new adapter, a shorter wait.</li>
-      <li>If the change is not one you accepted, your exit redeems your shares to your wallet while the change is still waiting.</li>
-    </ol>
-  </header>
+<a class="skip" href="#exits">Skip to exits</a>
+<header class="dusk">
+  <div class="top">
+    <a class="word" href="./"><span class="logo" aria-hidden="true">P</span>Proviso <span class="sub">Reactive</span></a>
+    <nav aria-label="Sections"><a href="#exits">Exits</a><a href="#queued">Queued now</a><a href="#watching">Watching</a></nav>
+    <a class="api" href="#protect">Protect a deposit</a>
+  </div>
+  <div class="wrap page-head">
+    <h1>Leaves a Morpho vault before a change you never agreed to takes effect</h1>
+    <p>Register a vault and the collateral you accept. A watcher on Reactive Network reads every change the vault’s curator queues. When one isn’t on your list, your own exit contract redeems your shares to your wallet while the change is still waiting. Nothing of yours has to be running.</p>
+    <p class="net">Testnet: Base Sepolia and Ethereum Sepolia, one watcher on Reactive Lasna.</p>
+  </div>
+</header>
 
-  <section aria-labelledby="ledger-h">
-    <h2 id="ledger-h">Watched vaults</h2>
-    <p class="note">Testnet: Base Sepolia and Ethereum Sepolia, served by one watcher, <span id="watcher"></span>.</p>
-    <div id="ledger"></div>
-  </section>
+<main class="wrap page-content">
+  <div class="tbl-head" id="exits"><h2>Exits</h2><span class="meta" id="read-at" role="status" aria-live="polite"></span></div>
+  <div id="exits-body"></div>
 
-  <section aria-labelledby="setup-h">
-    <h2 id="setup-h">Protect a deposit</h2>
-    <form id="setup" novalidate>
-      <div class="pair">
-        <label>Chain <select id="chain"></select></label>
-        <label>Vault V2 address <input id="vault" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
-      </div>
-      <p class="account"><button type="button" id="connect">Connect wallet</button> <span id="account"></span></p>
-      <div id="policy"></div>
-      <div id="status" role="status" aria-live="polite"></div>
-    </form>
-  </section>
+  <div class="tbl-head" id="queued"><h2>Queued now</h2><span class="meta">Changes Proviso reads that the curator has not applied</span></div>
+  <div id="queued-body"></div>
+
+  <div class="tbl-head" id="watching"><h2>Watching</h2><span class="meta" id="watcher"></span></div>
+  <div id="watching-body"></div>
+
+  <div class="tbl-head" id="protect"><h2>Protect a deposit</h2></div>
+  <form id="setup" class="panel" novalidate>
+    <div class="pair">
+      <label>Chain <select id="chain"></select></label>
+      <label>Vault V2 address <input id="vault" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <p class="account"><button type="button" class="btn" id="connect">Connect wallet</button> <span id="account"></span></p>
+    <div id="policy"></div>
+    <div id="status" role="status" aria-live="polite"></div>
+  </form>
 </main>
+
+<footer class="wrap">
+  <span>Contracts verified on <a href="https://sourcify.dev">Sourcify</a>. Runs on <a href="https://reactive.network">Reactive Network</a>.</span>
+  <span>Checking a vault before you deposit? <a href="https://proviso.timidan.xyz">Proviso</a> reads what it has queued.</span>
+</footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>
