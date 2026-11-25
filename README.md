@@ -150,11 +150,11 @@ The tests fork Base Sepolia and Base, and use Morpho's live contracts. They reac
 - **The real vault:** a Base mainnet fork of Steakhouse High Yield USDC with a 1,000 USDC deposit. It checks the plain redeem, and a penalty exit through the vault's real markets with the redeem forced to fail.
 - **Cash lent out:** runs 1 and 3 above, on the vault from [test/LentOutVault.sol](test/LentOutVault.sol), the same code that deployed them. It also checks that an owner whose maximum penalty is below the vault's keeps the deposit where it is.
 
-To deploy your own, fund a key on Base Sepolia, Ethereum Sepolia and Lasna. Lasna's REACT comes from sending Base Sepolia ETH to Reactive's faucet at `0x2afaFD298b23b62760711756088F75B7409f5967`; 1 ETH buys 100 REACT. The watcher starts with 0.5 REACT (`WATCHER_FUNDING`), enough for about 35 events at the 0.0132 REACT measured per event (see [Costs](#costs)); send it more REACT at any time. Then:
+To deploy your own, fund a key on Base Sepolia, Ethereum Sepolia and Lasna. Lasna's REACT comes from sending Base Sepolia ETH to Reactive's faucet at `0x2afaFD298b23b62760711756088F75B7409f5967`; 1 ETH buys 100 REACT. The watcher starts with 0.5 REACT (`WATCHER_FUNDING`), enough for about 35 events at the 0.013 REACT measured per event (see [Costs](#costs)); send it more REACT at any time. Then:
 
 ```bash
 echo PRIVATE_KEY=0x... > .env
-./script/deploy.sh                                   # watcher, both factories, a vault on each chain, registered
+DEPLOYMENTS=deployments/mine.env ./script/deploy.sh  # watcher, both factories, a vault on each chain, registered
 ./script/queue.sh <vault> collateral <token>         # queue changes as the curator
 ./script/queue.sh <vault> adapter <address>
 ./script/queue.sh <vault> wait
@@ -171,7 +171,7 @@ Measured on the runs above:
 
 | What | Gas | Cost |
 |---|---|---|
-| Watcher handles one queued change | | 0.0132 lREACT, the same on all three runs |
+| Watcher handles one queued change | | about 0.013 lREACT on each of the three runs |
 | Penalty exit callback, Base Sepolia | 526,409 | 0.0000038 ETH from the exit, about 1.2 times gas at the chain's gas price |
 | Shorter-wait exit callback, Base Sepolia | 601,035 | 0.0000045 ETH |
 | Adapter exit callback, Ethereum Sepolia | 238,069 | 0.0000000000082 ETH, at Sepolia's 21-wei gas price |

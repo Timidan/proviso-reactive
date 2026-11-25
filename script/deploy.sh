@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Testnet deployment: one watcher on Reactive Lasna serving a ProvisoFactory on Base Sepolia and one on Ethereum Sepolia,
 # a lent-out vault registered on Base Sepolia and an idle vault registered on Ethereum Sepolia.
-# Needs PRIVATE_KEY in .env, funded on Base Sepolia, Ethereum Sepolia and Lasna. Idempotent: writes deployments/testnet.env.
+# Needs PRIVATE_KEY in .env, funded on Base Sepolia, Ethereum Sepolia and Lasna. Idempotent: records each step in
+# $DEPLOYMENTS (default deployments/testnet.env, which holds this repo's own deployment) and skips steps already there.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source .env
 export PRIVATE_KEY
-BASE=${BASE_RPC:-https://sepolia.base.org}
+BASE=${BASE_SEPOLIA_RPC:-https://sepolia.base.org}
 ETH=${ETH_RPC:-https://sepolia.gateway.tenderly.co}
 LASNA=${LASNA_RPC:-https://lasna-rpc.rnk.dev/}
 ME=$(cast wallet address "$PRIVATE_KEY")
-OUT=deployments/testnet.env
+OUT=${DEPLOYMENTS:-deployments/testnet.env}
 touch "$OUT"; source "$OUT"
 save() { [ -n "$2" ] || { echo "$1: empty, stopping" >&2; exit 1; }; echo "$1=$2" >> "$OUT"; export "$1=$2"; echo "$1=$2"; }
 send() { local rpc=$1 h; shift; h=$(cast send --json --rpc-url "$rpc" --private-key "$PRIVATE_KEY" "$@" | jq -r 'select(.status == "0x1") | .transactionHash'); [ -n "$h" ] && echo "$h"; }
