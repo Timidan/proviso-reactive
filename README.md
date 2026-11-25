@@ -124,7 +124,7 @@ Every address and hash is in [deployments/testnet.env](deployments/testnet.env).
 
 ## The page
 
-[web/](web/) is a static page with no build step:
+[web/](web/) is a static page with no build step, live at **https://proviso-reactive.vercel.app**:
 - **Watched vaults.** It reads every registration from the factories, each exit's policy and history, the changes queued on each vault with the time left, and whether the watcher on Reactive is serving each exit.
   - Each exit shows a bar from when the change was queued to when it could take effect, with a marker where the deposit left.
   - It needs no wallet.

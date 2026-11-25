@@ -4,3 +4,4 @@ cache/
 broadcast/
 notes/
 web/_*
+web/.vercel
