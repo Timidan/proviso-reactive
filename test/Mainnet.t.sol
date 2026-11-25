@@ -24,7 +24,7 @@ contract MainnetTest is Test {
     ProvisoExit exit;
 
     function setUp() public {
-        vm.createSelectFork("https://mainnet.base.org");
+        vm.createSelectFork(vm.envOr("BASE_RPC", string("https://mainnet.base.org")));
         vm.etch(0x8888888888888888888888888888888888888888, address(new MockSystem()).code);
         watcher = new ProvisoWatcher();
         ProvisoFactory factory =

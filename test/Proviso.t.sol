@@ -39,7 +39,7 @@ contract ProvisoTest is Test, LentOutVault {
     ProvisoFactory factory;
 
     function setUp() public {
-        vm.createSelectFork("https://sepolia.base.org");
+        vm.createSelectFork(vm.envOr("BASE_SEPOLIA_RPC", string("https://sepolia.base.org")));
         vm.etch(SYSTEM, address(new MockSystem()).code);
         watcher = new ProvisoWatcher();
         factory = new ProvisoFactory(IVaultV2Factory(address(VAULT_FACTORY)), PROXY, address(watcher), 0.001 ether);

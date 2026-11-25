@@ -148,9 +148,11 @@ Serve the folder with any static server, for example `python3 -m http.server --d
 You need [Foundry](https://getfoundry.sh) and `jq`.
 
 ```bash
-git clone --recursive <this repo> && cd proviso-reactive
+git clone --recursive https://github.com/Timidan/proviso-reactive && cd proviso-reactive
 forge test
 ```
+
+The tests fork Base and Base Sepolia through their public RPCs, which sometimes drop requests. To use others, set `BASE_RPC` and `BASE_SEPOLIA_RPC`.
 
 The tests fork Base Sepolia and use Morpho's live Vault V2 factory, market adapter factory and Morpho Blue:
 - **Full path:** the factory, the watcher and the exit, fed the real `Submit` log from К3's 2 Nov AERO cap on Base. It checks three things:
@@ -161,7 +163,7 @@ The tests fork Base Sepolia and use Morpho's live Vault V2 factory, market adapt
 - **The real vault:** a Base mainnet fork of Steakhouse High Yield USDC with a 1,000 USDC deposit. It checks the plain redeem, and a penalty exit through the vault's real markets with the redeem forced to fail.
 - **Cash lent out:** runs 1 and 3 above, on the vault from [test/LentOutVault.sol](test/LentOutVault.sol), the same code that deployed them. It also checks that an owner whose maximum penalty is below the vault's keeps the deposit where it is.
 
-To deploy your own, fund a key on Base Sepolia, Ethereum Sepolia and Lasna. Lasna's REACT comes from sending Base Sepolia ETH to Reactive's faucet at `0x2afaFD298b23b62760711756088F75B7409f5967`; 1 ETH buys 100 REACT. Then:
+To deploy your own, fund a key on Base Sepolia, Ethereum Sepolia and Lasna. Lasna's REACT comes from sending Base Sepolia ETH to Reactive's faucet at `0x2afaFD298b23b62760711756088F75B7409f5967`; 1 ETH buys 100 REACT. The watcher starts with 0.5 REACT (`WATCHER_FUNDING`), enough for about 30 events at the cost measured here; send it more REACT at any time. Then:
 
 ```bash
 echo PRIVATE_KEY=0x... > .env

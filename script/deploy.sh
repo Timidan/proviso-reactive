@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 source .env
 export PRIVATE_KEY
 BASE=${BASE_RPC:-https://sepolia.base.org}
-ETH=${ETH_RPC:-https://ethereum-sepolia-rpc.publicnode.com}
+ETH=${ETH_RPC:-https://sepolia.gateway.tenderly.co}
 LASNA=${LASNA_RPC:-https://lasna-rpc.rnk.dev/}
 ME=$(cast wallet address "$PRIVATE_KEY")
 OUT=deployments/testnet.env
@@ -24,7 +24,7 @@ register() {
   echo "$exit"
 }
 
-if [ -z "${WATCHER:-}" ]; then save WATCHER "$(create "$LASNA" src/ProvisoWatcher.sol:ProvisoWatcher --value 2ether)"; fi
+if [ -z "${WATCHER:-}" ]; then save WATCHER "$(create "$LASNA" src/ProvisoWatcher.sol:ProvisoWatcher --value "${WATCHER_FUNDING:-0.5ether}")"; fi
 if [ -z "${BASE_FACTORY:-}" ]; then
   save BASE_FACTORY "$(create "$BASE" src/ProvisoFactory.sol:ProvisoFactory --constructor-args 0xE3a2CEbca662d99D0F279aF13a6bb8c9825D2ea0 0x476F44b11F5C942c58f4c8E3d0300E5710743585 "$WATCHER" 1000000000000000)"
   save SET_BASE_FACTORY_TX "$(send "$LASNA" "$WATCHER" 'setFactory(uint256,address)' 84532 "$BASE_FACTORY")"

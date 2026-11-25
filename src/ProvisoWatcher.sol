@@ -25,7 +25,7 @@ contract ProvisoWatcher is AbstractReactive {
     uint8 internal constant SHORTER_WAIT = 4;
 
     // Measured on Steakhouse High Yield USDC (Base, 22 markets): a redeem uses about 660k, a penalty exit about 1.9M.
-    // ponytail: one limit for every vault; a vault with many more markets needs a higher one.
+    // One limit serves every vault; a vault with many more markets needs a higher one.
     uint64 public constant GAS = 3_000_000;
 
     address public immutable OWNER;
