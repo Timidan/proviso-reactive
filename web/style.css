@@ -1,0 +1,81 @@
+:root {
+  --bg: oklch(98.5% 0.003 250);
+  --ink: oklch(23% 0.015 250);
+  --muted: oklch(48% 0.012 250);
+  --rule: oklch(89% 0.006 250);
+  --track: oklch(93% 0.006 250);
+  --action: oklch(44% 0.11 160);
+  --action-ink: oklch(98% 0.01 160);
+  --bad: oklch(48% 0.15 30);
+  --focus: oklch(55% 0.14 250);
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 1rem/1.55 "Public Sans", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main { max-width: 60rem; margin: 0 auto; padding: 3rem 1rem 5rem; }
+h1 { font-size: 2.6rem; line-height: 1.05; letter-spacing: -0.01em; margin: 0 0 0.75rem; }
+h2 { font-size: 1.35rem; margin: 3.5rem 0 0.25rem; }
+h3 { font-size: 1.1rem; margin: 0; }
+h4 { font-size: 0.95rem; margin: 0 0 0.25rem; }
+p { margin: 0.4rem 0; }
+.lede { font-size: 1.15rem; max-width: 40rem; margin: 0; text-wrap: pretty; }
+.steps { max-width: 40rem; padding-left: 1.25rem; margin: 1.5rem 0 0; color: var(--muted); }
+.steps li + li { margin-top: 0.35rem; }
+a { color: inherit; text-decoration-color: var(--muted); text-underline-offset: 0.15em; font-family: var(--mono); font-size: 0.9em; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.note, .muted, .meta, time { color: var(--muted); }
+.note { font-size: 0.95rem; }
+.good { color: var(--action); }
+.bad { color: var(--bad); }
+
+.vault { border-top: 2px solid var(--ink); padding: 1rem 0 1.5rem; margin-top: 1.5rem; }
+.vault > header { margin-bottom: 0.75rem; }
+.meta { font-size: 0.9rem; margin: 0.15rem 0 0; }
+.queue { margin: 0.5rem 0 1rem; }
+.queue ul { list-style: none; padding: 0; margin: 0; }
+.queue li { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.2rem 0; }
+.exit { border-top: 1px solid var(--rule); padding-top: 0.75rem; margin-top: 0.75rem; }
+.line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+.line strong { order: -1; min-width: 6.5rem; }
+.policy { font-size: 0.95rem; color: var(--muted); max-width: 46rem; }
+.events { list-style: none; padding: 0; margin: 0.75rem 0 0; }
+.event { padding: 0.6rem 0; border-top: 1px dashed var(--rule); }
+.event .note { margin: 0.2rem 0 0 7.5rem; }
+.figures { display: flex; flex-wrap: wrap; gap: 0.15rem 1.25rem; margin: 0.2rem 0 0 7.5rem; }
+.window { margin: 0.6rem 0 0 7.5rem; max-width: 34rem; }
+.track { position: relative; height: 0.5rem; background: var(--track); }
+.spare { position: absolute; top: 0; bottom: 0; right: 0; background: oklch(86% 0.06 160); }
+.left { position: absolute; top: -0.3rem; bottom: -0.3rem; width: 3px; background: var(--action); }
+.ends { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
+
+form { max-width: 46rem; margin-top: 1rem; }
+label { display: grid; gap: 0.25rem; font-weight: 600; font-size: 0.95rem; }
+input, select, button { font: inherit; color: inherit; }
+input, select { width: 100%; min-width: 0; padding: 0.5rem 0.6rem; border: 1px solid oklch(78% 0.008 250); background: white; border-radius: 2px; font-weight: 400; }
+#vault, #extra { font-family: var(--mono); font-size: 0.9rem; }
+.pair { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: 1rem; margin: 0.75rem 0; }
+fieldset { border: 0; border-top: 1px solid var(--rule); padding: 0.75rem 0 0; margin: 1rem 0; display: grid; gap: 0.4rem; }
+legend { font-weight: 700; padding: 0; }
+label.check { display: flex; gap: 0.5rem; align-items: baseline; font-weight: 400; }
+label.check input { width: auto; }
+button { padding: 0.5rem 0.9rem; border: 1px solid var(--ink); background: transparent; border-radius: 2px; cursor: pointer; }
+button:hover { background: var(--track); }
+button.primary { background: var(--action); border-color: var(--action); color: var(--action-ink); font-weight: 600; margin-top: 0.5rem; }
+button.primary:hover { background: oklch(39% 0.11 160); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+.account { margin: 0.75rem 0; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+#status p { margin-top: 1rem; }
+
+@media (max-width: 40rem) {
+  h1 { font-size: 2.1rem; }
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .event .note, .figures, .window { margin-left: 0; }
+  .line strong { min-width: 0; }
+}

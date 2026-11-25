@@ -104,11 +104,36 @@ The exit took market A's free 50 with no penalty, paid the penalty only on marke
 | Watcher sends the callback | Lasna | [`0x735cf25f…064443`](https://lasna.reactscan.net/tx/0x735cf25f53bf225f6fdbccaa0858ed364b09e1652e348c2e8191b37d9f064443) |
 | Exit takes 50.02 (`Exited`) | Base Sepolia | [`0xc59b7a56…4c5a08`](https://sepolia.basescan.org/tx/0xc59b7a561295d82048747e172375cd699eca74c835d5a77ca3d559ce5e4c5a08) |
 
+### 4. Registered through the page (Base Sepolia)
+
+The vault from the first version's run was registered and approved through the page in [web/](web/). Its first exit attempt went to an older exit from that first version, which still had approval on the vault and acted first ([`0xbcc08412…6d35`](https://sepolia.basescan.org/tx/0xbcc084121c9a323e1a1da39b59eb7afa434db8978b7bebd6a9eb7d235b546d35)); the new exit found nothing left and did nothing. After that approval was revoked and 100 tUSDC deposited again, a second unapproved collateral took the deposit out through the new exit.
+
+| Step | Chain | Transaction |
+|---|---|---|
+| Owner registers through the page | Base Sepolia | [`0xf4165c47…07ae8d`](https://sepolia.basescan.org/tx/0xf4165c473289225a7e556d979559db6277f369723680abb35bc6358c8907ae8d) |
+| Watcher subscribes to the vault | Lasna | [`0x1bf68c6b…6e85bc`](https://lasna.reactscan.net/tx/0x1bf68c6b7cd1a13ab8f17c5ef600d32edb47fe421ed423fcb38ba16a5b6e85bc) |
+| Curator queues an unapproved collateral | Base Sepolia | [`0x90cd384e…67d48c6`](https://sepolia.basescan.org/tx/0x90cd384e42ac5cccf9783c70f203f92700d126ff2d3e879d8019b7ec867d48c6) |
+| Watcher sends the callback | Lasna | [`0x56e7b4f9…447b69`](https://lasna.reactscan.net/tx/0x56e7b4f92a63732916e1139b6083f215c4f3ed6f10b6a7dc50653c8796447b69) |
+| Exit redeems all 100 (`Exited`) | Base Sepolia | [`0x5494cd6f…84edd`](https://sepolia.basescan.org/tx/0x5494cd6fb44d18ec6c201a24427aa4a59344d848acbed2b6c59d5e002ff84edd) |
+
 **Which code each run used:**
 - **Run 1 and the Ethereum Sepolia factory:** commit `49fb0aa`. That code paid the penalty on the liquidity market's free cash too; run 1 had none, so it wasn't affected.
 - **Run 3:** the current factory.
 
 Every address and hash is in [deployments/testnet.env](deployments/testnet.env). The first, single-vault version and its run are in commit `68d0f75` and [deployments/testnet-v1.env](deployments/testnet-v1.env).
+
+## The page
+
+[web/](web/) is a static page with no build step:
+- **Watched vaults.** It reads every registration from the factories, each exit's policy and history, the changes queued on each vault with the time left, and whether the watcher on Reactive is serving each exit.
+  - Each exit shows a bar from when the change was queued to when it could take effect, with a marker where the deposit left.
+  - It needs no wallet.
+- **Protect a deposit.** Connect a wallet and enter a vault. The page:
+  - fills the approved list with the collateral the vault lends against now and its adapters;
+  - warns about changes already queued, which an exit registered now will not see;
+  - registers and approves in two wallet confirmations.
+
+Serve the folder with any static server, for example `python3 -m http.server --directory web`. [web/viem.js](web/viem.js) is viem 2.21.55 bundled with esbuild, so the page loads one file instead of hundreds of modules from a CDN. Addresses are in [web/config.js](web/config.js).
 
 ## Run it
 
