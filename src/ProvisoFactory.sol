@@ -13,6 +13,9 @@ contract ProvisoFactory {
     IVaultV2Factory public immutable MORPHO_FACTORY;
     address public immutable CALLBACK_PROXY;
     address public immutable WATCHER;
+    /// @notice The least ETH a registration must bring for its callbacks. Without it, anyone could register empty exits
+    /// on a popular vault and make the watcher loop over them on every change.
+    uint256 public immutable MIN_FUNDING;
     mapping(address owner => mapping(address vault => address)) public exitOf;
 
     event Registered(address indexed owner, address indexed vault, address exit);
@@ -21,11 +24,13 @@ contract ProvisoFactory {
     error NotVaultV2();
     error AlreadyRegistered(address exit);
     error NotExit();
+    error Underfunded(uint256 minimum);
 
-    constructor(IVaultV2Factory morphoFactory_, address callbackProxy_, address watcher_) {
+    constructor(IVaultV2Factory morphoFactory_, address callbackProxy_, address watcher_, uint256 minFunding_) {
         MORPHO_FACTORY = morphoFactory_;
         CALLBACK_PROXY = callbackProxy_;
         WATCHER = watcher_;
+        MIN_FUNDING = minFunding_;
     }
 
     /// @notice After this, approve the returned exit to spend your vault shares.
@@ -36,6 +41,7 @@ contract ProvisoFactory {
     {
         // Only vaults Morpho's own factory created: anything else could emit fake changes on demand.
         if (!MORPHO_FACTORY.isVaultV2(vault_)) revert NotVaultV2();
+        if (msg.value < MIN_FUNDING) revert Underfunded(MIN_FUNDING);
         if (exitOf[msg.sender][vault_] != address(0)) revert AlreadyRegistered(exitOf[msg.sender][vault_]);
         exit = address(
             new ProvisoExit{ value: msg.value }(

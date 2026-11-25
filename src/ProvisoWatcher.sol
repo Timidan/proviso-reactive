@@ -24,8 +24,9 @@ contract ProvisoWatcher is AbstractReactive {
     uint8 internal constant ADAPTER = 2;
     uint8 internal constant SHORTER_WAIT = 4;
 
-    // ponytail: a penalty exit across two markets used about 180k in the fork test; a vault with dozens of markets needs more.
-    uint64 public constant GAS = 1_000_000;
+    // Measured on Steakhouse High Yield USDC (Base, 22 markets): a redeem uses about 660k, a penalty exit about 1.9M.
+    // ponytail: one limit for every vault; a vault with many more markets needs a higher one.
+    uint64 public constant GAS = 3_000_000;
 
     address public immutable OWNER;
     mapping(uint256 chainId => address) public factory;

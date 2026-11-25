@@ -176,26 +176,38 @@ contract ProvisoExit is AbstractCallback {
     function _freeLiquidity() internal view returns (uint256 free, address adapter, bytes32 id) {
         adapter = VAULT.liquidityAdapter();
         bytes memory data = VAULT.liquidityData();
-        // A market adapter's liquidity data is one MarketParams: five words.
+        // A market adapter's liquidity data is one MarketParams: five words. Morpho's market id is its hash.
         if (adapter == address(0) || data.length != 160) return (0, adapter, 0);
-        try IMarketAdapter(adapter).morpho() returns (address morpho) {
-            id = keccak256(data);
-            free = _available(IMorpho(morpho), IMarketAdapter(adapter), id);
+        id = keccak256(data);
+        try this.available(adapter, id) returns (uint256 amount) {
+            free = amount;
         } catch { }
     }
 
-    /// @dev What one market can pay this vault: its unborrowed cash, at most what the adapter holds there.
-    function _available(IMorpho morpho_, IMarketAdapter adapter_, bytes32 id_) internal view returns (uint256 amount) {
-        (uint128 supplied,, uint128 borrowed,,,) = morpho_.market(id_);
+    /// @notice What one Morpho market can pay this vault now: its unborrowed cash, at most what the adapter holds
+    /// there. External so that a revert in any read skips the market instead of failing the exit.
+    function available(address adapter_, bytes32 id_) public view returns (uint256 amount) {
+        (uint128 supplied,, uint128 borrowed,,,) = IMorpho(IMarketAdapter(adapter_).morpho()).market(id_);
         // The market's figures are from before interest accrues in this call, so leave a little margin.
         amount = supplied > borrowed ? (uint256(supplied) - borrowed) * 999 / 1000 : 0;
-        uint256 held = adapter_.expectedSupplyAssets(id_);
+        uint256 held = IMarketAdapter(adapter_).expectedSupplyAssets(id_);
         if (amount > held) amount = held;
+    }
+
+    /// @notice A market adapter's market by index, what it can pay, and its parameters. External for the same reason.
+    function marketAt(address adapter_, uint256 index_)
+        external
+        view
+        returns (bytes32 id, uint256 amount, MarketParams memory params)
+    {
+        id = IMarketAdapter(adapter_).marketIds(index_);
+        amount = available(adapter_, id);
+        params = IMorpho(IMarketAdapter(adapter_).morpho()).idToMarketParams(id);
     }
 
     /// @dev Moves up to `need_` assets, less what is idle and what the liquidity market pays for free, from the
     /// vault's other Morpho markets into the vault. Skips adapters whose penalty is above the owner's maximum and
-    /// adapters that are not market adapters.
+    /// adapters and markets it cannot read.
     function _forceDeallocate(uint256 need_, uint256 free_, address liquidityAdapter_, bytes32 liquidityId_)
         internal
         returns (uint256 penaltyShares)
@@ -213,21 +225,18 @@ contract ProvisoExit is AbstractCallback {
             } catch {
                 continue;
             }
-            IMorpho morpho = IMorpho(IMarketAdapter(adapter).morpho());
             // Backwards: a market emptied by this loop is swapped out of the adapter's list.
             for (uint256 j = n; j > 0 && need_ > 0; j--) {
-                bytes32 id = IMarketAdapter(adapter).marketIds(j - 1);
-                if (adapter == liquidityAdapter_ && id == liquidityId_) continue;
-                uint256 amount = _available(morpho, IMarketAdapter(adapter), id);
-                // The penalty is taken from the owner's shares on top of the amount moved.
-                uint256 wanted = need_ * WAD / (WAD + penalty);
-                if (amount > wanted) amount = wanted;
-                if (amount == 0) continue;
-                try VAULT.forceDeallocate(adapter, abi.encode(morpho.idToMarketParams(id)), amount, OWNER) returns (
-                    uint256 burned
-                ) {
-                    penaltyShares += burned;
-                    need_ = need_ > amount ? need_ - amount : 0;
+                try this.marketAt(adapter, j - 1) returns (bytes32 id, uint256 amount, MarketParams memory params) {
+                    if (adapter == liquidityAdapter_ && id == liquidityId_) continue;
+                    // The penalty is taken from the owner's shares on top of the amount moved.
+                    uint256 wanted = need_ * WAD / (WAD + penalty);
+                    if (amount > wanted) amount = wanted;
+                    if (amount == 0) continue;
+                    try VAULT.forceDeallocate(adapter, abi.encode(params), amount, OWNER) returns (uint256 burned) {
+                        penaltyShares += burned;
+                        need_ = need_ > amount ? need_ - amount : 0;
+                    } catch { }
                 } catch { }
             }
         }

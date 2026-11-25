@@ -42,12 +42,12 @@ contract ProvisoTest is Test, LentOutVault {
         vm.createSelectFork("https://sepolia.base.org");
         vm.etch(SYSTEM, address(new MockSystem()).code);
         watcher = new ProvisoWatcher();
-        factory = new ProvisoFactory(IVaultV2Factory(address(VAULT_FACTORY)), PROXY, address(watcher));
+        factory = new ProvisoFactory(IVaultV2Factory(address(VAULT_FACTORY)), PROXY, address(watcher), 0.001 ether);
         watcher.setFactory(84532, address(factory));
     }
 
     function _register(address vault_, address[] memory approved_, uint256 maxPenalty_) internal returns (ProvisoExit exit) {
-        exit = ProvisoExit(payable(factory.register(vault_, approved_, ALL, maxPenalty_)));
+        exit = ProvisoExit(payable(factory.register{ value: 0.001 ether }(vault_, approved_, ALL, maxPenalty_)));
         IVaultSetup(vault_).approve(address(exit), type(uint256).max);
         _react(address(factory), uint256(keccak256("Registered(address,address,address)")), uint256(uint160(vault_)), abi.encode(exit));
     }

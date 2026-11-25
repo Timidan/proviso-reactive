@@ -27,6 +27,7 @@ ProvisoExit.onChange(change)   ◀──callback──── one callback per re
 - **ProvisoFactory** ([src/ProvisoFactory.sol](src/ProvisoFactory.sol)), one per chain.
   - You register a vault and send a little ETH. It creates your own ProvisoExit, and the ETH pays for that exit's callbacks.
   - It only accepts vaults that Morpho's own factory confirms with `isVaultV2`. Anything else could emit fake changes to drain the watcher.
+  - Each registration must bring a minimum of ETH (0.001 on testnet), so nobody can cheaply register empty exits that the watcher then loops over.
 - **ProvisoWatcher** ([src/ProvisoWatcher.sol](src/ProvisoWatcher.sol)) runs on Reactive Network.
   - One watcher serves every factory on every chain. When a factory emits `Registered`, the watcher subscribes to that vault's `Submit` event, filtered on the four selectors it reads. When the last exit on a vault closes, it unsubscribes.
   - It decodes each queued change and sends it to every exit registered on that vault:
@@ -124,6 +125,7 @@ The tests fork Base Sepolia and use Morpho's live Vault V2 factory, market adapt
   - the matching relative-cap callback does nothing;
   - a callback from anyone but the watcher is refused.
 - **Decoding:** the decoder against `Submit` logs emitted by Morpho's deployed vault code, for each trigger and for a cap Proviso ignores.
+- **The real vault:** a Base mainnet fork of Steakhouse High Yield USDC with a 1,000 USDC deposit. It checks the plain redeem, and a penalty exit through the vault's real markets with the redeem forced to fail.
 - **Cash lent out:** runs 1 and 3 above, on the vault from [test/LentOutVault.sol](test/LentOutVault.sol), the same code that deployed them. It also checks that an owner whose maximum penalty is below the vault's keeps the deposit where it is.
 
 To deploy your own, fund a key on Base Sepolia, Ethereum Sepolia and Lasna. Lasna's REACT comes from sending Base Sepolia ETH to Reactive's faucet at `0x2afaFD298b23b62760711756088F75B7409f5967`; 1 ETH buys 100 REACT. Then:
@@ -148,7 +150,7 @@ Each owner pays for their own exit:
 - **No waiting period, no head start.** If a vault has no wait on a change, the exit happens just after it rather than before.
 - **Borrowed cash stays.** It can't be taken out by anyone, so a partial exit leaves it in the vault.
 - **Market adapters only.** Only Morpho market adapters are pulled from at a penalty. Money behind other kinds of adapter is reached only through the vault's own redeem.
-- **Dozens of markets.** A vault with dozens of markets may need more than the 1,000,000 gas the callback carries. The penalty exit across two markets used about 180,000.
+- **Gas limit.** The callback carries 3,000,000 gas. On Steakhouse High Yield USDC, which has 22 markets, a redeem used about 660,000 and a penalty exit about 1,900,000. A vault with many more markets may need more. The testnet watcher above was deployed with a 1,000,000 limit, enough for its two-market vaults.
 - **Only changes queued after you register.** Anything already in the queue when you register is never seen.
 - **You leave immediately.** The curator might still withdraw the change. Re-depositing is up to you.
 - **Vault V2 only.** Older MetaMorpho (V1) vaults announce a new cap with a market id, not the collateral token.
