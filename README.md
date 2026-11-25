@@ -131,9 +131,11 @@ Every address and hash is in [deployments/testnet.env](deployments/testnet.env).
 ## The page
 
 [web/](web/) is a static page with no build step, live at **https://proviso-reactive.vercel.app**:
-- **Watched vaults.** It reads every registration from the factories, each exit's policy and history, the changes queued on each vault with the time left, and whether the watcher on Reactive is serving each exit.
-  - Each exit shows a bar from when the change was queued to when it could take effect, with a marker where the deposit left.
-  - It needs no wallet.
+- **Three tables, with no wallet needed:**
+  - **Exits:** every exit's result, what it paid out, any penalty, and how far ahead of the change the deposit left.
+  - **Queued now:** changes Proviso reads that the curator has not applied yet.
+  - **Watching:** each exit's policy and its ETH for callbacks, and whether the watcher on Reactive is serving it.
+- **Look:** it shares the original [Proviso](https://proviso.timidan.xyz)'s header, type, colours and tables.
 - **Protect a deposit.** Connect a wallet and enter a vault. The page:
   - fills the approved list with the collateral the vault lends against now and its adapters;
   - warns about changes already queued, which an exit registered now will not see;
