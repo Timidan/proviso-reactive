@@ -11,7 +11,7 @@ A Morpho Vault V2 curator decides what your deposit is lent against. Riskier cha
 
 During that wait, a depositor's only real option is to leave.
 
-That happens. On 2 Nov 2026 the curator of К3 cbMaxxxing USDC on Base queued 5,000,000 USDC caps for AERO and VVV in a vault whose description promised Coinbase-issued wrappers. Both took effect on 5 Nov. A depositor who wanted out had three days and had to be watching.
+That happens. On 2 Nov 2026 the curator of К3 cbMaxxxing USDC on Base queued 5,000,000 USDC caps for AERO and VVV in a vault whose description promised Coinbase-issued wrappers. Both took effect on 5 Nov. A depositor who wanted out had three days and had to be watching. On 10 Nov the curator of Gauntlet USDC Frontier on Base, with $4.8M deposited, queued caps for PAXG, a collateral it had never lent against; the change could take effect from 13 Nov.
 
 ## How it works
 
@@ -172,6 +172,7 @@ Each owner pays for their own exit:
 
 ## Limits
 
+- **Testnet only.** Nothing is deployed on mainnet. Reactive doesn't mix testnet and mainnet chains, so the testnet watcher can't watch Base mainnet vaults. The exit's behaviour on a real vault is tested on a Base mainnet fork of Steakhouse High Yield USDC (see [Run it](#run-it)). A mainnet deployment is the same three contracts with Base's callback proxy `0xCc780DdE33f56f55dE778D42c930959374a4a068`, Morpho's Base Vault V2 factory `0x4501125508079A99ebBebCE205DeC9593C2b5857`, and REACT on Reactive mainnet for the watcher.
 - **No waiting period, no head start.** If a vault has no wait on a change, the exit happens just after it rather than before.
 - **Borrowed cash stays.** It can't be taken out by anyone, so a partial exit leaves it in the vault.
 - **Market adapters only.** Only Morpho market adapters are pulled from at a penalty. Money behind other kinds of adapter is reached only through the vault's own redeem.
