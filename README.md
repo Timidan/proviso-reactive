@@ -27,7 +27,7 @@ ProvisoExit.onChange(change)   ◀──callback──── one callback per re
 - **ProvisoFactory** ([src/ProvisoFactory.sol](src/ProvisoFactory.sol)), one per chain.
   - You register a vault and send a little ETH. It creates your own ProvisoExit, and the ETH pays for that exit's callbacks.
   - It only accepts vaults that Morpho's own factory confirms with `isVaultV2`. Anything else could emit fake changes to drain the watcher.
-  - Each registration must bring a minimum of ETH (0.001 on testnet), so nobody can cheaply register empty exits that the watcher then loops over.
+  - Each registration must bring a minimum of ETH, so nobody can cheaply register empty exits that the watcher then loops over. The deployed testnet factories predate this check.
 - **ProvisoWatcher** ([src/ProvisoWatcher.sol](src/ProvisoWatcher.sol)) runs on Reactive Network.
   - One watcher serves every factory on every chain. When a factory emits `Registered`, the watcher subscribes to that vault's `Submit` event, filtered on the four selectors it reads. When the last exit on a vault closes, it unsubscribes.
   - It decodes each queued change and sends it to every exit registered on that vault:
@@ -116,9 +116,15 @@ The vault from the first version's run was registered and approved through the p
 | Watcher sends the callback | Lasna | [`0x56e7b4f9…447b69`](https://lasna.reactscan.net/tx/0x56e7b4f92a63732916e1139b6083f215c4f3ed6f10b6a7dc50653c8796447b69) |
 | Exit redeems all 100 (`Exited`) | Base Sepolia | [`0x5494cd6f…84edd`](https://sepolia.basescan.org/tx/0x5494cd6fb44d18ec6c201a24427aa4a59344d848acbed2b6c59d5e002ff84edd) |
 
-**Which code each run used:**
-- **Run 1 and the Ethereum Sepolia factory:** commit `49fb0aa`. That code paid the penalty on the liquidity market's free cash too; run 1 had none, so it wasn't affected.
-- **Run 3:** the current factory.
+**Which code is deployed.** Every contract is verified on Sourcify, built from the commit it was deployed from:
+
+| Commit | Contracts | Runs |
+|---|---|---|
+| `49fb0aa` | [watcher](https://repo.sourcify.dev/5318007/0x9E3ebFf3A9cA30e9896FE887e9aa986C13adED10), [Ethereum Sepolia factory](https://repo.sourcify.dev/11155111/0x5c4a2357bC72A3f554aE80BDcA45dDE0De8cf901) and [its exit](https://repo.sourcify.dev/11155111/0x6B5f18C6fD81397202Dc6e02e33ae307f0DDc77B), [first Base Sepolia factory](https://repo.sourcify.dev/84532/0xC889a128D62fAb8F6a6d0fCC3cc64aA3873102Fe) and [its exit](https://repo.sourcify.dev/84532/0xa8AEAE1f7EAC79515e1fcD807dD831079F27e5a4) | 1, 2 |
+| `6bb9aba` | [current Base Sepolia factory](https://repo.sourcify.dev/84532/0x06bb4cDfE5B8DE7Faa68b60faC93f0eAe060D451), [run 3's exit](https://repo.sourcify.dev/84532/0x17c575978f1bdf0AAc899fAFF4583EF210FAB311), [run 4's exit](https://repo.sourcify.dev/84532/0xbb9E7F3A2610af574f94FC4A3b6f13e85805c6D9) | 3, 4 |
+
+- `49fb0aa` paid the penalty on the liquidity market's free cash too; run 1 had none, so it wasn't affected. `6bb9aba` fixed that.
+- The source in this repo adds three things after `6bb9aba`: the 3,000,000 gas limit, skipping markets that can't be read, and the minimum funding. They are covered by the tests below, not by a deployment.
 
 Every address and hash is in [deployments/testnet.env](deployments/testnet.env). The first, single-vault version and its run are in commit `68d0f75` and [deployments/testnet-v1.env](deployments/testnet-v1.env).
 
