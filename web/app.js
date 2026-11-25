@@ -236,7 +236,8 @@ function exitsTable(groups) {
 
 function queuedTable(groups) {
   const now = BigInt(Math.floor(Date.now() / 1000));
-  const rows = groups.flatMap((g) => g.info.changes.filter((c) => c.pending).map((c) => ({ g, c }))).sort((a, b) => Number(a.c.executableAt - b.c.executableAt));
+  const rows = groups.filter((g) => g.exits.some((x) => !x.closed))
+    .flatMap((g) => g.info.changes.filter((c) => c.pending).map((c) => ({ g, c }))).sort((a, b) => Number(a.c.executableAt - b.c.executableAt));
   return table([['Can take effect'], ['Vault'], ['Change'], ['Queued']],
     rows.map(({ g, c }) => h('tr', {},
       h('td', {}, h('span', { class: 'mono' }, c.ready ? 'now' : `in ${span(c.executableAt - now)}`), h('span', { class: 'meta' }, when(c.executableAt))),
