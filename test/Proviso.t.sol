@@ -126,5 +126,17 @@ contract ProvisoTest is Test, LentOutVault {
         emit log_named_uint("penalty exit gas", gas - gasleft());
         // Market B held 70; the exit leaves a 0.1% margin for interest. The 1% penalty is paid in shares, not cash.
         assertEq(x.usdc.balanceOf(address(this)) - before, 69.93e6);
+
+        // 50 more deposited goes to market A, the liquidity market: it now has 50 unborrowed. A shorter wait sets off
+        // the exit; it takes those 50 with no penalty, less the 0.1% margin, and pays the penalty only on what is left in B.
+        x.usdc.approve(x.vault, 50e6);
+        IVaultSetup(x.vault).deposit(50e6, address(this));
+        before = x.usdc.balanceOf(address(this));
+        vm.prank(PROXY);
+        exit.onChange(address(watcher), 4, address(0), 0);
+        assertApproxEqAbs(x.usdc.balanceOf(address(this)) - before, 50.02e6, 0.01e6);
+        // What stays is market A's borrowed 30 less the first exit's 0.7 penalty: no penalty was paid on market A's 50.
+        uint256 left = ProvisoExit(payable(address(exit))).VAULT().previewRedeem(ProvisoExit(payable(address(exit))).VAULT().balanceOf(address(this)));
+        assertApproxEqAbs(left, 29.35e6, 0.05e6);
     }
 }

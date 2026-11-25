@@ -15,6 +15,8 @@ interface IVaultV2 {
     function previewRedeem(uint256 shares) external view returns (uint256);
     function redeem(uint256 shares, address receiver, address onBehalf) external returns (uint256);
     function withdraw(uint256 assets, address receiver, address onBehalf) external returns (uint256);
+    function liquidityAdapter() external view returns (address);
+    function liquidityData() external view returns (bytes memory);
     function adaptersLength() external view returns (uint256);
     function adapters(uint256 index) external view returns (address);
     function forceDeallocatePenalty(address adapter) external view returns (uint256);
@@ -144,13 +146,15 @@ contract ProvisoExit is AbstractCallback {
             emit Exited(kind_, subject_, shares, assets, 0, executableAt_, block.timestamp);
             return;
         } catch { }
-        // The vault could not pay out of idle cash or its liquidity market. Take the rest out of its other markets at
-        // the vault's penalty, then withdraw what is now idle.
-        uint256 penaltyShares = _forceDeallocate(VAULT.previewRedeem(shares));
+        // The vault could not pay out of idle cash and its liquidity market. Take what the liquidity market can still
+        // pay at no penalty, the rest out of the vault's other markets at the vault's penalty.
+        (uint256 free, address liquidityAdapter, bytes32 liquidityId) = _freeLiquidity();
+        uint256 penaltyShares = _forceDeallocate(VAULT.previewRedeem(shares), free, liquidityAdapter, liquidityId);
         shares = _shares();
         uint256 assets = VAULT.previewRedeem(shares);
-        uint256 idle = IERC20(VAULT.asset()).balanceOf(address(VAULT));
-        if (assets > idle) assets = idle;
+        // A withdrawal beyond what is idle is taken from the liquidity market.
+        uint256 available = IERC20(VAULT.asset()).balanceOf(address(VAULT)) + free;
+        if (assets > available) assets = available;
         if (assets == 0) {
             emit ExitFailed(kind_, subject_, shares, executableAt_, "");
             return;
@@ -168,12 +172,37 @@ contract ProvisoExit is AbstractCallback {
         if (allowed < shares) shares = allowed;
     }
 
-    /// @dev Moves up to `need_` assets, less what is already idle, from Morpho market adapters into the vault.
-    /// Skips adapters whose penalty is above the owner's maximum and adapters that are not market adapters.
-    function _forceDeallocate(uint256 need_) internal returns (uint256 penaltyShares) {
-        uint256 idle = IERC20(VAULT.asset()).balanceOf(address(VAULT));
-        if (need_ <= idle) return 0;
-        need_ -= idle;
+    /// @dev What the vault's liquidity market can pay now, if it is a Morpho market adapter's market.
+    function _freeLiquidity() internal view returns (uint256 free, address adapter, bytes32 id) {
+        adapter = VAULT.liquidityAdapter();
+        bytes memory data = VAULT.liquidityData();
+        // A market adapter's liquidity data is one MarketParams: five words.
+        if (adapter == address(0) || data.length != 160) return (0, adapter, 0);
+        try IMarketAdapter(adapter).morpho() returns (address morpho) {
+            id = keccak256(data);
+            free = _available(IMorpho(morpho), IMarketAdapter(adapter), id);
+        } catch { }
+    }
+
+    /// @dev What one market can pay this vault: its unborrowed cash, at most what the adapter holds there.
+    function _available(IMorpho morpho_, IMarketAdapter adapter_, bytes32 id_) internal view returns (uint256 amount) {
+        (uint128 supplied,, uint128 borrowed,,,) = morpho_.market(id_);
+        // The market's figures are from before interest accrues in this call, so leave a little margin.
+        amount = supplied > borrowed ? (uint256(supplied) - borrowed) * 999 / 1000 : 0;
+        uint256 held = adapter_.expectedSupplyAssets(id_);
+        if (amount > held) amount = held;
+    }
+
+    /// @dev Moves up to `need_` assets, less what is idle and what the liquidity market pays for free, from the
+    /// vault's other Morpho markets into the vault. Skips adapters whose penalty is above the owner's maximum and
+    /// adapters that are not market adapters.
+    function _forceDeallocate(uint256 need_, uint256 free_, address liquidityAdapter_, bytes32 liquidityId_)
+        internal
+        returns (uint256 penaltyShares)
+    {
+        uint256 covered = IERC20(VAULT.asset()).balanceOf(address(VAULT)) + free_;
+        if (need_ <= covered) return 0;
+        need_ -= covered;
         for (uint256 i; i < VAULT.adaptersLength() && need_ > 0; i++) {
             address adapter = VAULT.adapters(i);
             uint256 penalty = VAULT.forceDeallocatePenalty(adapter);
@@ -188,11 +217,8 @@ contract ProvisoExit is AbstractCallback {
             // Backwards: a market emptied by this loop is swapped out of the adapter's list.
             for (uint256 j = n; j > 0 && need_ > 0; j--) {
                 bytes32 id = IMarketAdapter(adapter).marketIds(j - 1);
-                (uint128 supplied,, uint128 borrowed,,,) = morpho.market(id);
-                // The market's figures are from before interest accrues in this call, so leave a little margin.
-                uint256 amount = supplied > borrowed ? (uint256(supplied) - borrowed) * 999 / 1000 : 0;
-                uint256 held = IMarketAdapter(adapter).expectedSupplyAssets(id);
-                if (amount > held) amount = held;
+                if (adapter == liquidityAdapter_ && id == liquidityId_) continue;
+                uint256 amount = _available(morpho, IMarketAdapter(adapter), id);
                 // The penalty is taken from the owner's shares on top of the amount moved.
                 uint256 wanted = need_ * WAD / (WAD + penalty);
                 if (amount > wanted) amount = wanted;

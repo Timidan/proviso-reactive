@@ -41,7 +41,7 @@ if [ -z "${ETH_FACTORY:-}" ]; then
   save SET_ETH_FACTORY_TX "$(send "$LASNA" "$WATCHER" 'setFactory(uint256,address)' 11155111 "$ETH_FACTORY")"
 fi
 if [ -z "${ETH_VAULT:-}" ]; then
-  save ETH_USDC "$(create "$ETH" test/MockToken.sol:MockToken --constructor-args 'Test USD Coin' tUSDC 6)"
+  [ -n "${ETH_USDC:-}" ] || save ETH_USDC "$(create "$ETH" test/MockToken.sol:MockToken --constructor-args 'Test USD Coin' tUSDC 6)"
   SALT=$(cast keccak "proviso-$(date +%s)")
   VAULT=$(cast call --rpc-url "$ETH" 0xb3fE2D5f8Af90f194B01db546397058Fcebb85D1 'createVaultV2(address,address,bytes32)(address)' "$ME" "$ETH_USDC" "$SALT" --from "$ME")
   send "$ETH" 0xb3fE2D5f8Af90f194B01db546397058Fcebb85D1 'createVaultV2(address,address,bytes32)' "$ME" "$ETH_USDC" "$SALT" >/dev/null
