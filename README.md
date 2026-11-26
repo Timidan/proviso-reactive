@@ -15,12 +15,14 @@ That happens. On 2 Nov 2026 the curator of К3 cbMaxxxing USDC on Base queued 5,
 
 ## How it works
 
+**Branch status: not deployed.** Trigger-specific routing, pause/resume and the page's debt checks are local changes. The addresses, transactions and gas measurements under [Testnet runs](#testnet-runs) belong to the earlier deployed version.
+
 ```
 Base, Ethereum, …                         Reactive Network
 ─────────────────                         ────────────────
-ProvisoFactory.register(vault) ──Registered──▶ ProvisoWatcher starts listening to that vault
-vault.submit(change)           ──Submit──────▶ ProvisoWatcher reads the change
-ProvisoExit.onChange(change)   ◀──callback──── one callback per registered exit
+register / setPolicy / close ──WatchTriggers──▶ watcher updates the selectors this vault needs
+vault.submit(change)         ──Submit─────────▶ watcher decodes the change and selects interested exits
+ProvisoExit.onChange(change) ◀──callback─────── one callback per exit watching that kind of change
   └ against your policy: leave it, or redeem your shares to your wallet
 ```
 
@@ -29,15 +31,17 @@ ProvisoExit.onChange(change)   ◀──callback──── one callback per re
   - It only accepts vaults that Morpho's own factory confirms with `isVaultV2`. Anything else could emit fake changes to drain the watcher.
   - Each registration must bring a minimum of ETH, so nobody can cheaply register empty exits that the watcher then loops over.
 - **ProvisoWatcher** ([src/ProvisoWatcher.sol](src/ProvisoWatcher.sol)) runs on Reactive Network.
-  - One watcher serves every factory on every chain. When a factory emits `Registered`, the watcher subscribes to that vault's `Submit` event, filtered on the four selectors it reads. When the last exit on a vault closes, it unsubscribes.
-  - It decodes each queued change and sends it to every exit registered on that vault:
+  - One watcher serves one fixed factory per configured chain. The factory publishes the exit's trigger mask at registration, on owner policy updates and on close. The first depositor who enables a trigger adds its exact `Submit` selector subscription. The last to disable it removes the subscription. Collateral uses two selectors.
+  - If Ana watches adapters and Bo watches collateral in the same vault, an adapter submission requests one callback to Ana. Bo pays nothing for it. The watcher recognizes three kinds of change.
     - **Collateral:** a cap increase on `abi.encode("collateralToken", token)`.
     - **Adapter:** `addAdapter(adapter)`.
     - **Shorter wait:** `decreaseTimelock` on cap increases or on `addAdapter`.
 - **ProvisoExit** ([src/ProvisoExit.sol](src/ProvisoExit.sol)), yours.
   - It holds your policy: the collateral tokens and adapters you approve, which changes trigger an exit, and the largest penalty you'll pay.
-  - When a change passes your policy, it logs `Allowed` and does nothing.
-  - Otherwise it redeems all your shares to your own wallet. If the vault can't pay that out, it takes what it can:
+  - The exit checks its current policy when a callback arrives. It logs `Allowed` if the subject is approved or the trigger is now off. Subject approvals and penalty limits stay on the vault's chain.
+  - Call `setPolicy(0, maxPenalty)` to pause while keeping the exit, its ETH and its share approval. Resume with the desired bits (collateral 1, adapter 2, shorter wait 4) and your chosen penalty limit. Check `watcher.triggerMask(chainId, exit)` on Lasna after enabling a trigger. Subscriptions start when the watcher processes the update. Changes missed in the meantime are not replayed.
+  - Closing disables in-flight callbacks at the exit. While paused, callbacks cannot redeem. If you resume before a previously requested callback arrives, it checks the resumed policy.
+  - On a policy violation it redeems your approved shares to your own wallet. If the vault can't pay that out, it takes what it can:
     1. Idle cash, and the free cash in the vault's liquidity market, with no penalty.
     2. The rest from the vault's other Morpho markets with `forceDeallocate`, at the vault's penalty, if that penalty is no higher than your maximum.
     3. It withdraws what is now available, and logs `Exited` with what it took, the penalty, the time the change takes effect and the time you left.
@@ -123,7 +127,7 @@ The same runs were first made on two older deployments. Their contracts are veri
 - **Three tables, with no wallet needed:**
   - **Exits:** every exit's result, what it paid out, any penalty, and how far ahead of the change the deposit left.
   - **Queued now:** on vaults with an open exit, changes Proviso reads that the curator has not applied yet.
-  - **Watching:** each exit's policy and its ETH for callbacks, and whether the watcher on Reactive is serving it.
+  - **Watching:** the live page lists exit policies, ETH balances and watcher membership. This branch also reads the watcher's system-contract debt and each exit's callback-proxy debt and fee reserves. It flags blocked delivery and unreadable debt. With the new watcher configured it compares both chains' trigger masks.
 - **Look:** it shares the original [Proviso](https://proviso.timidan.xyz)'s header, type, colours and tables.
 - **Protect a deposit.** Connect a wallet and enter a vault. The page:
   - fills the approved list with the collateral the vault lends against now and its adapters;
@@ -141,7 +145,9 @@ git clone --recursive https://github.com/Timidan/proviso-reactive && cd proviso-
 forge test
 ```
 
-The tests fork Base Sepolia and Base, and use Morpho's live contracts. They reach both through public RPCs, which sometimes drop requests; to use others, set `BASE_SEPOLIA_RPC` and `BASE_RPC`.
+The two routing tests run locally (`forge test --match-contract RoutingTest`). They relay factory logs from two owners into the watcher, check selector subscriptions and callback recipients through a stand-in for Omni, and exercise pause, resume, stale logs and close. Run the page's debt-status check with `node --test test/delivery-status.test.mjs` (Node 22).
+
+The five vault tests fork Base Sepolia and Base, and use Morpho's live contracts. They reach both through public RPCs, which sometimes drop requests; to use others, set `BASE_SEPOLIA_RPC` and `BASE_RPC`.
 - **Full path:** the factory, the watcher and the exit, fed the real `Submit` log from К3's 2 Nov AERO cap on Base. It checks three things:
   - the owner gets the deposit back;
   - the matching relative-cap callback does nothing;
@@ -150,24 +156,26 @@ The tests fork Base Sepolia and Base, and use Morpho's live contracts. They reac
 - **The real vault:** a Base mainnet fork of Steakhouse High Yield USDC with a 1,000 USDC deposit. It checks the plain redeem, and a penalty exit through the vault's real markets with the redeem forced to fail.
 - **Cash lent out:** runs 1 and 3 above, on the vault from [test/LentOutVault.sol](test/LentOutVault.sol), the same code that deployed them. It also checks that an owner whose maximum penalty is below the vault's keeps the deposit where it is.
 
-To deploy your own, fund a key on Base Sepolia, Ethereum Sepolia and Lasna. Lasna's REACT comes from sending Base Sepolia ETH to Reactive's faucet at `0x2afaFD298b23b62760711756088F75B7409f5967`; 1 ETH buys 100 REACT. The watcher starts with 0.5 REACT (`WATCHER_FUNDING`), enough for about 35 events at the 0.013 REACT measured per event (see [Costs](#costs)); send it more REACT at any time. Then:
+### Deploying this branch
 
-```bash
-echo PRIVATE_KEY=0x... > .env
-DEPLOYMENTS=deployments/mine.env ./script/deploy.sh  # watcher, both factories, a vault on each chain, registered
-./script/queue.sh <vault> collateral <token>         # queue changes as the curator
-./script/queue.sh <vault> adapter <address>
-./script/queue.sh <vault> wait
-```
+1. Fund the deployment wallet with lREACT on Lasna (5318007) and gas ETH on Base Sepolia (84532) and Ethereum Sepolia (11155111). Deploy a new `ProvisoWatcher` on Lasna with `WATCHER_FUNDING` (default 0.5 lREACT), plus gas. [Lasna funding](https://dev.reactive.network/reactive-mainnet#get-testnet-react)
+2. Deploy one new `ProvisoFactory` per destination. Use the existing Morpho Vault V2 factory and Reactive callback proxy addresses in [script/deploy.sh](script/deploy.sh), the **new** watcher address, and a minimum registration of 0.001 ETH. From the watcher's owner call `setFactory(chainId, newFactory)` for each chain before registering. A watcher binds one factory per chain. [Destination proxies](https://dev.reactive.network/origins-and-destinations#testnet-chains)
+3. Owners register at the new factory with their policy, fund the new exit with at least the minimum and approve that exit to spend vault shares. Existing vaults, deposits, adapters and markets can be reused. Each old exit permanently trusts its old watcher. To retire one, revoke the old share allowance, close the exit, settle outstanding debt and use `withdrawEth` to recover the exit's remaining ETH. Review changes already pending during migration.
+4. For the full two-chain demo, `DEPLOYMENTS=deployments/reactive-native.env ./script/deploy.sh` takes those steps through registration and approval using the configured deployment wallet. Start with a fresh deployment record and a shell without old deployment-address variables. The script also builds fresh demo vaults and deposits, and funds its two exits with 0.005 ETH on Base Sepolia and 0.01 ETH on Ethereum Sepolia. To reuse vaults, carry out steps 1–3 against their existing addresses instead. The script reads the funded signer from the existing local signer configuration (`PRIVATE_KEY` in `.env`). Verify the new deployments separately on Sourcify.
+5. After deployment, set the new watcher address and `policyRouting: true` in [web/config.js](web/config.js), put each new factory first, and retain the old addresses and start blocks for historical rows. Publish the static page separately. The checked-in configuration still points at the earlier deployment.
+
+`./script/queue.sh <vault> collateral <token>`, `./script/queue.sh <vault> adapter <address>` and `./script/queue.sh <vault> wait` queue demo changes after registration and share approval. Set `RPC` for Ethereum Sepolia. For on-chain execution evidence, use two exits on one vault with different triggers and follow the origin `Submit`, Lasna `Told` recipient count and the destination `Exited` receipt and wallet balance. [Tracing callbacks on Reactscan](https://dev.reactive.network/reactscan#callback-lifecycle)
 
 ## Costs
 
 Each owner pays for their own exit:
 - **Registering:** deploys your ProvisoExit on the vault's chain.
 - **Callbacks:** paid from the ETH you send to the exit. `coverDebt()` settles any shortfall, and `withdrawEth` returns what's left.
-- **The watcher:** pays REACT on Reactive Network for each event it handles. It only sees registrations and the four kinds of queued change on registered vaults.
+- **The watcher:** pays lREACT on Lasna for policy updates and matching submissions. A vault whose owners all select every trigger gets the original four subscriptions.
 
-Measured on the runs above:
+Any positive debt suspends the corresponding leg. To restore delivery, anyone can call `depositTo(watcher)` on the Omni system contract (`0x8888888888888888888888888888888888888888`) with lREACT, or `depositTo(exit)` on that exit's callback proxy with destination ETH. Cover the whole debt. Excess becomes fee reserves. A plain transfer to an indebted contract only increases its balance. An open exit can re-publish its policy with `setPolicy` after watcher downtime. Check the vault's queue for missed changes. The relay does not retry callbacks rejected for debt. [Billing and reserves](https://dev.reactive.network/economy) · [Callback status](https://dev.reactive.network/reactscan#callback-lifecycle)
+
+The following figures come from the earlier deployment.
 
 | What | Gas | Cost |
 |---|---|---|
@@ -182,7 +190,8 @@ Measured on the runs above:
 - **No waiting period, no head start.** If a vault has no wait on a change, the exit happens just after it rather than before.
 - **Borrowed cash stays.** It can't be taken out by anyone, so a partial exit leaves it in the vault.
 - **Market adapters only.** Only Morpho market adapters are pulled from at a penalty. Money behind other kinds of adapter is reached only through the vault's own redeem.
+- **Watcher capacity.** One reaction scans a vault's active exits and requests callbacks for matching triggers. Omni caps a reaction at 900,000 gas. If a large vault exceeds that cap, its callback requests in that transaction revert together. This branch has no measured live capacity. [Reactive gas limits](https://dev.reactive.network/economy#gas-limits)
 - **Gas limit.** The callback carries 3,000,000 gas. On Steakhouse High Yield USDC, which has 22 markets, a redeem used about 660,000 and a penalty exit about 1,900,000. A vault with many more markets may need more. On the two-market test vault, the penalty exit used 526,409 and the shorter-wait exit 601,035.
-- **Only changes queued after you register.** Anything already in the queue when you register is never seen.
+- **Coverage starts when the subscription is active.** The watcher skips submissions older than the last activation of that exit's trigger. Check the queue yourself when registering, resuming or recovering from debt.
 - **You leave immediately.** The curator might still withdraw the change. Re-depositing is up to you.
 - **Vault V2 only.** Older MetaMorpho (V1) vaults announce a new cap with a market id, not the collateral token.
