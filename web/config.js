@@ -4,7 +4,7 @@ export const NETWORKS = {
   testnet: {
     label: 'Testnet',
     watcher: { id: 5318007, name: 'Reactive Lasna', rpc: ['https://lasna-rpc.rnk.dev/'], explorer: 'https://lasna.reactscan.net',
-      address: '0xfDdDa7D2a52127443D02812b7A8680f052f1173c', currency: 'lREACT' },
+      address: '0xfDdDa7D2a52127443D02812b7A8680f052f1173c', currency: 'lREACT', policyRouting: false },
     chains: [
       { id: 84532, name: 'Base Sepolia', rpc: ['https://base-sepolia-rpc.publicnode.com', 'https://base-sepolia.gateway.tenderly.co'], explorer: 'https://sepolia.basescan.org',
         fromBlock: 63492594n, minFunding: '0.001',

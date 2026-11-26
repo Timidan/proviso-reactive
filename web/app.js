@@ -4,9 +4,9 @@ import {
   formatUnits, parseEther, getAddress, isAddress, maxUint256, toFunctionSelector,
 } from './viem.js';
 import { NETWORKS } from './config.js';
+import { deliveryStatus, KIND, triggerWords } from './delivery-status.mjs';
 
 const net = NETWORKS.testnet;
-const KIND = { 1: 'New collateral', 2: 'New adapter', 4: 'Shorter wait' };
 const SEL = {
   abs: toFunctionSelector('increaseAbsoluteCap(bytes,uint256)'),
   rel: toFunctionSelector('increaseRelativeCap(bytes,uint256)'),
@@ -50,7 +50,16 @@ const morphoAbi = parseAbi([
   'function idToMarketParams(bytes32) view returns (address loanToken, address collateralToken, address oracle, address irm, uint256 lltv)',
 ]);
 const erc20Abi = parseAbi(['function symbol() view returns (string)', 'function decimals() view returns (uint8)']);
-const watcherAbi = parseAbi(['function exits(uint256 chainId, address vault) view returns (address[])']);
+const watcherAbi = parseAbi([
+  'function exits(uint256 chainId, address vault) view returns (address[])',
+  'function triggerMask(uint256 chainId, address exit) view returns (uint8)',
+]);
+const billingAbi = parseAbi([
+  'function _SERVICE_PROVIDER() view returns (address)',
+  'function debt(address payer) view returns (uint256)',
+  'function reserves(address payer) view returns (uint256)',
+]);
+const OMNI_SYSTEM = '0x8888888888888888888888888888888888888888';
 
 const chainOf = (c) => defineChain({
   id: c.id, name: c.name, nativeCurrency: { name: c.currency ?? 'Ether', symbol: c.currency ?? 'ETH', decimals: 18 },
@@ -154,17 +163,28 @@ async function vaultInfo(client, chain, vault, submits) {
   return { address: vault, name, asset, symbol, decimals, changes };
 }
 
+async function callbackFees(client, payer) {
+  const provider = await client.readContract({ address: payer, abi: billingAbi, functionName: '_SERVICE_PROVIDER' }).catch(() => null);
+  if (!provider) return { debt: null, reserves: null };
+  const [debt, reserves] = await Promise.all(['debt', 'reserves'].map((functionName) =>
+    client.readContract({ address: provider, abi: billingAbi, functionName, args: [payer] }).catch(() => null)));
+  return { debt, reserves };
+}
+
 async function exitInfo(client, r, exitLogs, watched) {
   const mine = exitLogs.filter((l) => l.address.toLowerCase() === r.exit.toLowerCase());
-  const [triggers, maxPenalty, balance] = await Promise.all([
+  const [triggers, maxPenalty, balance, fees, mask] = await Promise.all([
     client.readContract({ address: r.exit, abi: exitAbi, functionName: 'triggers' }),
     client.readContract({ address: r.exit, abi: exitAbi, functionName: 'maxPenalty' }),
     client.getBalance({ address: r.exit }),
+    callbackFees(client, r.exit),
+    net.watcher.policyRouting && !r.closed && !r.earlierFactory ? lasna.readContract({ address: net.watcher.address, abi: watcherAbi,
+      functionName: 'triggerMask', args: [BigInt(r.chain.id), r.exit] }).catch(() => null) : null,
   ]);
   const approved = new Map();
   for (const l of mine.filter((l) => l.eventName === 'Approved')) approved.set(l.args.subject.toLowerCase(), l.args.approved ? l.args.subject : null);
   const events = mine.filter((l) => l.eventName !== 'Approved');
-  return { ...r, triggers, maxPenalty, balance, watched,
+  return { ...r, triggers, maxPenalty, balance, ...fees, mask, watched,
     approved: await Promise.all([...approved.values()].filter(Boolean).map((a) => symbolOf(client, a))),
     events: await Promise.all(events.map(async (l) => ({ ...l, at: await timeOf(client, l.blockNumber),
       label: l.args.subject && l.args.subject !== ZERO ? await symbolOf(client, l.args.subject) : '' }))) };
@@ -176,7 +196,8 @@ async function loadChain(chain) {
   const factoryLogs = await logs(client, chain, { address: chain.factories, events: factoryAbi.slice(0, 2) });
   const closed = new Set(factoryLogs.filter((l) => l.eventName === 'Closed').map((l) => l.args.exit.toLowerCase()));
   const rows = factoryLogs.filter((l) => l.eventName === 'Registered').map((l) => ({ chain, owner: l.args.owner, vault: l.args.vault,
-    exit: l.args.exit, closed: closed.has(l.args.exit.toLowerCase()) }));
+    exit: l.args.exit, closed: closed.has(l.args.exit.toLowerCase()),
+    earlierFactory: l.address.toLowerCase() !== chain.factories[0].toLowerCase() }));
   if (!rows.length) return [];
   const vaults = [...new Set(rows.map((r) => r.vault.toLowerCase()))];
   const [exitLogs, submitLogs] = await Promise.all([
@@ -185,11 +206,12 @@ async function loadChain(chain) {
   ]);
   return Promise.all(vaults.map(async (vault) => {
     const exits = rows.filter((r) => r.vault.toLowerCase() === vault);
-    const watching = (await lasna.readContract({ address: net.watcher.address, abi: watcherAbi, functionName: 'exits',
-      args: [BigInt(chain.id), exits[0].vault] })).map((a) => a.toLowerCase());
+    const watching = net.watcher.policyRouting ? null : await lasna.readContract({ address: net.watcher.address,
+      abi: watcherAbi, functionName: 'exits', args: [BigInt(chain.id), exits[0].vault] })
+      .then((addresses) => addresses.map((a) => a.toLowerCase())).catch(() => null);
     const [info, infos] = await Promise.all([
       vaultInfo(client, chain, exits[0].vault, submitLogs.filter((l) => l.address.toLowerCase() === vault)),
-      Promise.all(exits.map((r) => exitInfo(client, r, exitLogs, watching.includes(r.exit.toLowerCase())))),
+      Promise.all(exits.map((r) => exitInfo(client, r, exitLogs, watching?.includes(r.exit.toLowerCase())))),
     ]);
     return { chain, vault: exits[0].vault, info, exits: infos };
   }));
@@ -200,10 +222,6 @@ const load = async () => (await Promise.all(net.chains.map(loadChain))).flat();
 /* ---------- ledger: three tables, like Proviso's own Queued now and History ---------- */
 
 const RESULT = { Exited: ['Exited', 'r-in'], ExitFailed: ['Exit failed', 'r-out'], Allowed: ['Allowed', 'r-none'] };
-
-function triggerWords(t) {
-  return Object.entries(KIND).filter(([k]) => t & Number(k)).map(([, v]) => v.toLowerCase()).join(', ') || 'none';
-}
 
 const vaultCell = (g) => h('td', {}, vaultName(g), h('span', { class: 'meta' }, `${g.chain.name} · `, link(g.chain, 'address', g.vault)));
 const vaultName = (g) => g.info.name || `${g.info.symbol} vault`;
@@ -247,17 +265,23 @@ function queuedTable(groups) {
     'Nothing Proviso reads is queued on a watched vault.');
 }
 
-function watchingTable(groups) {
+function watchingTable(groups, watcherDebt) {
   const rows = groups.flatMap((g) => g.exits.map((x) => ({ g, x })));
   return table([['Exit'], ['Vault'], ['Leaves on'], ['Approved'], ['Highest penalty', 'num'], ['ETH for callbacks', 'num'], ['Watcher']],
-    rows.map(({ g, x }) => h('tr', {},
-      h('td', {}, link(g.chain, 'address', x.exit), h('span', { class: 'meta' }, 'Owner ', link(g.chain, 'address', x.owner))),
-      vaultCell(g),
-      h('td', { class: 'wrapcell' }, triggerWords(x.triggers)),
-      h('td', { class: 'wrapcell' }, x.approved.length ? x.approved.join(', ') : h('span', { class: 'r-none' }, 'nothing')),
-      h('td', { class: 'num mono' }, `${Number(formatUnits(x.maxPenalty, 16))}%`),
-      h('td', { class: 'num mono' }, Number(formatUnits(x.balance, 18)).toFixed(4)),
-      h('td', {}, x.closed ? h('span', { class: 'r-none' }, 'Closed') : x.watched ? h('span', { class: 'r-in' }, 'Watching') : h('span', { class: 'r-out' }, 'Not watching')))),
+    rows.map(({ g, x }) => {
+      const [status, cls] = deliveryStatus(x, watcherDebt, net.watcher.policyRouting);
+      return h('tr', {},
+        h('td', {}, link(g.chain, 'address', x.exit), h('span', { class: 'meta' }, 'Owner ', link(g.chain, 'address', x.owner))),
+        vaultCell(g),
+        h('td', { class: 'wrapcell' }, triggerWords(x.triggers)),
+        h('td', { class: 'wrapcell' }, x.approved.length ? x.approved.join(', ') : h('span', { class: 'r-none' }, 'nothing')),
+        h('td', { class: 'num mono' }, `${Number(formatUnits(x.maxPenalty, 16))}%`),
+        h('td', { class: 'num mono' }, amount(x.balance, 18, 'ETH'), h('span', { class: 'meta' },
+          x.reserves === null ? 'Fee reserves unknown' : `Fee reserves · ${amount(x.reserves, 18, 'ETH')}`)),
+        h('td', {}, h('span', { class: cls }, status), !x.closed && (x.debt > 0n || (!x.earlierFactory && watcherDebt > 0n))
+          ? h('a', { class: 'meta', href: `https://dev.reactive.network/economy#funding-${x.debt > 0n ? 'callback' : 'reactive'}-contracts`,
+              target: '_blank', rel: 'noopener' }, 'How to settle') : null));
+    }),
     'No vault is registered yet.');
 }
 
@@ -265,13 +289,15 @@ async function renderLedger() {
   const bodies = ['#exits-body', '#queued-body', '#watching-body'].map((s) => $(s));
   $('#read-at').textContent = 'Reading Base Sepolia, Ethereum Sepolia and Reactive Lasna…';
   try {
-    const groups = await load();
+    const [groups, watcherDebt] = await Promise.all([load(), lasna.readContract({ address: OMNI_SYSTEM, abi: billingAbi,
+      functionName: 'debt', args: [net.watcher.address] }).catch(() => null)]);
     bodies[0].replaceChildren(exitsTable(groups));
     bodies[1].replaceChildren(queuedTable(groups));
-    bodies[2].replaceChildren(watchingTable(groups));
+    bodies[2].replaceChildren(watchingTable(groups, watcherDebt));
     $('#read-at').textContent = `Read ${new Date().toLocaleTimeString(undefined, { timeStyle: 'short' })}`;
   } catch (e) {
     $('#read-at').textContent = '';
+    for (const body of bodies) body.replaceChildren();
     bodies[0].replaceChildren(h('p', { class: 'empty' }, h('span', { class: 'r-out' }, `Could not read the chains: ${e.shortMessage ?? e.message}`), ' ',
       h('button', { class: 'btn', onclick: renderLedger }, 'Try again')));
   }
@@ -398,7 +424,7 @@ async function approve(chain, vault, exit) {
     status('Now approve the exit to spend your vault shares. It can only send them back to you.');
     const hash = await wallet.writeContract({ address: vault, abi: vaultAbi, functionName: 'approve', args: [exit, maxUint256] });
     await client.waitForTransactionReceipt({ hash });
-    $('#status').replaceChildren(h('p', { class: 'r-in' }, 'Registered and approved. The watcher picks it up within a minute. ', link(chain, 'address', exit, 'Your exit')));
+    $('#status').replaceChildren(h('p', { class: 'r-in' }, 'Registered and approved. Check the Watching table for delivery status. ', link(chain, 'address', exit, 'Your exit')));
     renderLedger();
   } catch (e) {
     status(e.shortMessage ?? e.message, 'r-out');
