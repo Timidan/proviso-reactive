@@ -50,6 +50,7 @@ interface IMorpho {
 
 interface IProvisoFactory {
     function close(address owner, address vault) external;
+    function publishTriggers(address owner, address vault, uint8 triggers) external;
 }
 
 /// @notice One owner's guard on one Morpho Vault V2, created by ProvisoFactory on the vault's chain.
@@ -110,13 +111,15 @@ contract ProvisoExit is AbstractCallback {
     }
 
     /// @param maxPenalty_ the largest forceDeallocate penalty to pay when the vault is short of cash, 1e18 = 100%.
-    /// Zero still uses markets with no penalty.
+    /// Zero still uses markets with no penalty. Re-submit the policy to sync an open exit after watcher downtime.
     function setPolicy(uint8 triggers_, uint256 maxPenalty_) external onlyOwner {
         _policy(triggers_, maxPenalty_);
+        IProvisoFactory(FACTORY).publishTriggers(OWNER, address(VAULT), triggers_);
     }
 
     /// @notice Stop watching: the watcher drops this exit. Withdraw the ETH and revoke the share approval separately.
     function close() external onlyOwner {
+        _policy(0, maxPenalty); // Disable callbacks already in flight.
         IProvisoFactory(FACTORY).close(OWNER, address(VAULT));
     }
 

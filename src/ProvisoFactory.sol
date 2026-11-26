@@ -18,6 +18,7 @@ contract ProvisoFactory {
     uint256 public immutable MIN_FUNDING;
     mapping(address owner => mapping(address vault => address)) public exitOf;
 
+    event WatchTriggers(address indexed vault, address indexed exit, uint8 triggers);
     event Registered(address indexed owner, address indexed vault, address exit);
     event Closed(address indexed owner, address indexed vault, address exit);
 
@@ -50,6 +51,13 @@ contract ProvisoFactory {
         );
         exitOf[msg.sender][vault_] = exit;
         emit Registered(msg.sender, vault_, exit);
+        emit WatchTriggers(vault_, exit, triggers_);
+    }
+
+    /// @notice Relay a policy update from the owner's current exit to Reactive.
+    function publishTriggers(address owner_, address vault_, uint8 triggers_) external {
+        if (msg.sender != exitOf[owner_][vault_]) revert NotExit();
+        emit WatchTriggers(vault_, msg.sender, triggers_);
     }
 
     /// @notice Called by an exit when its owner closes it.
@@ -57,5 +65,6 @@ contract ProvisoFactory {
         if (msg.sender != exitOf[owner_][vault_]) revert NotExit();
         delete exitOf[owner_][vault_];
         emit Closed(owner_, vault_, msg.sender);
+        emit WatchTriggers(vault_, msg.sender, 0);
     }
 }

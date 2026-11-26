@@ -28,6 +28,8 @@ register() {
 if [ -z "${WATCHER:-}" ]; then save WATCHER "$(create "$LASNA" src/ProvisoWatcher.sol:ProvisoWatcher --value "${WATCHER_FUNDING:-0.5ether}")"; fi
 if [ -z "${BASE_FACTORY:-}" ]; then
   save BASE_FACTORY "$(create "$BASE" src/ProvisoFactory.sol:ProvisoFactory --constructor-args 0xE3a2CEbca662d99D0F279aF13a6bb8c9825D2ea0 0x476F44b11F5C942c58f4c8E3d0300E5710743585 "$WATCHER" 1000000000000000)"
+fi
+if [ -z "${SET_BASE_FACTORY_TX:-}" ]; then
   save SET_BASE_FACTORY_TX "$(send "$LASNA" "$WATCHER" 'setFactory(uint256,address)' 84532 "$BASE_FACTORY")"
 fi
 if [ -z "${LENT_VAULT:-}" ]; then
@@ -39,6 +41,8 @@ if [ -z "${BASE_EXIT:-}" ]; then save BASE_EXIT "$(register "$BASE" "$BASE_FACTO
 
 if [ -z "${ETH_FACTORY:-}" ]; then
   save ETH_FACTORY "$(create "$ETH" src/ProvisoFactory.sol:ProvisoFactory --constructor-args 0xb3fE2D5f8Af90f194B01db546397058Fcebb85D1 0xAa14d9Cd0f788Ca23d11805986C1d8bd035D23b4 "$WATCHER" 1000000000000000)"
+fi
+if [ -z "${SET_ETH_FACTORY_TX:-}" ]; then
   save SET_ETH_FACTORY_TX "$(send "$LASNA" "$WATCHER" 'setFactory(uint256,address)' 11155111 "$ETH_FACTORY")"
 fi
 if [ -z "${ETH_VAULT:-}" ]; then

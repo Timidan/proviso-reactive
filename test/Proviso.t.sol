@@ -14,8 +14,13 @@ import { MockToken } from "./MockToken.sol";
 contract MockSystem {
     address[] public recipients;
     bytes public payload;
-    function subscribe(uint256, address, uint256, uint256, uint256, uint256) external {}
-    function unsubscribe(uint256, address, uint256, uint256, uint256, uint256) external {}
+    mapping(bytes32 => bool) public subscribed;
+    function subscribe(uint256, address, uint256, uint256, uint256, uint256) external {
+        subscribed[keccak256(msg.data[4:])] = true;
+    }
+    function unsubscribe(uint256, address, uint256, uint256, uint256, uint256) external {
+        subscribed[keccak256(msg.data[4:])] = false;
+    }
     function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 memory c) external {
         recipients.push(c.recipient);
         payload = c.payload;
@@ -25,18 +30,31 @@ contract MockSystem {
     }
 }
 
-/// Forks Base Sepolia and uses Morpho's live Vault V2 factory, adapter factory and Morpho Blue.
-contract ProvisoTest is Test, LentOutVault {
+abstract contract WatcherTest is Test {
     address constant SYSTEM = 0x8888888888888888888888888888888888888888;
+    uint256 constant SUBMIT = uint256(keccak256("Submit(bytes4,bytes,uint256)"));
+    ProvisoWatcher watcher;
+    ProvisoFactory factory;
+
+    function _relayPolicy(uint256 index) internal returns (IReactive.LogRecord memory record) {
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        Vm.Log memory l = logs[logs.length - 1];
+        assertEq(l.emitter, address(factory));
+        assertEq(l.topics[0], ProvisoFactory.WatchTriggers.selector);
+        record = IReactive.LogRecord(84532, l.emitter, uint256(l.topics[0]), uint256(l.topics[1]),
+            uint256(l.topics[2]), 0, l.data, block.number, l.topics.length, 0, 0, index);
+        vm.prank(SYSTEM);
+        watcher.react(record);
+    }
+}
+
+/// Forks Base Sepolia and uses Morpho's live Vault V2 factory, adapter factory and Morpho Blue.
+contract ProvisoTest is WatcherTest, LentOutVault {
     address constant PROXY = 0x476F44b11F5C942c58f4c8E3d0300E5710743585;
     address constant AERO = 0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee;
-    uint256 constant SUBMIT = uint256(keccak256("Submit(bytes4,bytes,uint256)"));
     uint8 constant ALL = 7;
     // The Submit log К3 cbMaxxxing USDC emitted on Base on 2 Nov 2026, queuing a 5,000,000 USDC cap for AERO (tx 0x7177365f…34c9).
     bytes constant K3_SUBMIT = hex"0000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000006aec86f100000000000000000000000000000000000000000000000000000000000000e4f6f98fd500000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000048c27395000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000400000000000000000000000003f5bf3edac59d650d8fdf9657a71f2f904a3a4ee000000000000000000000000000000000000000000000000000000000000000f636f6c6c61746572616c546f6b656e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
-
-    ProvisoWatcher watcher;
-    ProvisoFactory factory;
 
     function setUp() public {
         vm.createSelectFork(vm.envOr("BASE_SEPOLIA_RPC", string("https://sepolia.base.org")));
@@ -47,14 +65,10 @@ contract ProvisoTest is Test, LentOutVault {
     }
 
     function _register(address vault_, address[] memory approved_, uint256 maxPenalty_) internal returns (ProvisoExit exit) {
+        vm.recordLogs();
         exit = ProvisoExit(payable(factory.register{ value: 0.001 ether }(vault_, approved_, ALL, maxPenalty_)));
+        _relayPolicy(0);
         IVaultSetup(vault_).approve(address(exit), type(uint256).max);
-        _react(address(factory), uint256(keccak256("Registered(address,address,address)")), uint256(uint160(vault_)), abi.encode(exit));
-    }
-
-    function _react(address from_, uint256 topic0_, uint256 topic_, bytes memory data_) internal {
-        vm.prank(SYSTEM);
-        watcher.react(IReactive.LogRecord(84532, from_, topic0_, 0, topic_, 0, data_, 0, 3, 0, 0, 0));
     }
 
     /// The whole path on a vault with idle cash: registration, the real К3 log, the callback, the redeem.
@@ -68,7 +82,7 @@ contract ProvisoTest is Test, LentOutVault {
 
         vm.prank(SYSTEM);
         watcher.react(IReactive.LogRecord(84532, vault, SUBMIT, uint256(bytes32(bytes4(keccak256("increaseAbsoluteCap(bytes,uint256)")))),
-            0, 0, K3_SUBMIT, 0, 2, 0, 0, 0));
+            0, 0, K3_SUBMIT, block.number + 1, 2, 0, 0, 0));
         (, uint256 executableAt) = abi.decode(K3_SUBMIT, (bytes, uint256));
         assertEq(MockSystem(SYSTEM).recipients(0), address(exit));
         assertEq(MockSystem(SYSTEM).payload(), abi.encodeWithSignature("onChange(address,uint8,address,uint256)", address(0), uint8(1), AERO, executableAt));
@@ -138,5 +152,91 @@ contract ProvisoTest is Test, LentOutVault {
         // What stays is market A's borrowed 30 less the first exit's 0.7 penalty: no penalty was paid on market A's 50.
         uint256 left = ProvisoExit(payable(address(exit))).VAULT().previewRedeem(ProvisoExit(payable(address(exit))).VAULT().balanceOf(address(this)));
         assertApproxEqAbs(left, 29.35e6, 0.05e6);
+    }
+}
+
+/// Uses factory and exit logs as Omni would receive them. Routing needs no fork.
+contract RoutingTest is WatcherTest {
+    address constant VAULT = address(0xbeef);
+    bytes4 constant ADD = IVaultSetup.addAdapter.selector;
+    uint256 constant ANY = 0xa65f96fc951c35ead38878e0f0b7a3c744a6f5ccc1476b313353ce31712313ad;
+
+    function setUp() public {
+        vm.etch(SYSTEM, address(new MockSystem()).code);
+        watcher = new ProvisoWatcher();
+        factory = new ProvisoFactory(IVaultV2Factory(address(1_000)), address(this), address(watcher), 0);
+        vm.mockCall(address(1_000), abi.encodeCall(IVaultV2Factory.isVaultV2, (VAULT)), abi.encode(true));
+        watcher.setFactory(84532, address(factory));
+    }
+
+    function _register(address owner, uint8 mask) internal returns (ProvisoExit exit) {
+        vm.recordLogs();
+        vm.prank(owner);
+        exit = ProvisoExit(payable(factory.register(VAULT, new address[](0), mask, 0)));
+        _relayPolicy(0);
+    }
+
+    function _subscribed(bytes4 selector) internal view returns (bool) {
+        return MockSystem(SYSTEM).subscribed(keccak256(abi.encode(84532, VAULT, SUBMIT, bytes32(selector), ANY, ANY)));
+    }
+
+    function _submitAdapter(uint256 index) internal {
+        bytes memory data = abi.encode(abi.encodeCall(IVaultSetup.addAdapter, (address(42))), block.timestamp + 3 days);
+        vm.prank(SYSTEM);
+        watcher.react(IReactive.LogRecord(84532, VAULT, SUBMIT, uint256(bytes32(ADD)), 0, 0, data,
+            block.number, 2, 0, 0, index));
+    }
+
+    function test_routesOnlyEnabledTriggersAndSharesSubscriptions() public {
+        assertTrue(MockSystem(SYSTEM).subscribed(keccak256(abi.encode(
+            84532, address(factory), ProvisoFactory.WatchTriggers.selector, ANY, ANY, ANY
+        ))));
+        ProvisoExit first = _register(address(this), 3);
+        ProvisoExit second = _register(address(2), 1);
+        assertTrue(_subscribed(IVaultSetup.increaseAbsoluteCap.selector));
+        assertTrue(_subscribed(IVaultSetup.increaseRelativeCap.selector));
+        assertTrue(_subscribed(ADD));
+        assertFalse(_subscribed(bytes4(keccak256("decreaseTimelock(bytes4,uint256)"))));
+
+        _submitAdapter(1);
+        assertEq(MockSystem(SYSTEM).count(), 1);
+        assertEq(MockSystem(SYSTEM).recipients(0), address(first));
+
+        vm.recordLogs();
+        first.setPolicy(0, 0);
+        IReactive.LogRecord memory paused = _relayPolicy(2);
+        assertFalse(_subscribed(ADD));
+        assertTrue(_subscribed(IVaultSetup.increaseAbsoluteCap.selector));
+        address[] memory active = watcher.exits(84532, VAULT);
+        assertEq(active.length, 1);
+        assertEq(active[0], address(second));
+
+        vm.recordLogs();
+        first.setPolicy(2, 0);
+        _relayPolicy(3);
+        vm.prank(SYSTEM);
+        watcher.react(paused);
+        assertTrue(_subscribed(ADD));
+        assertEq(watcher.triggerMask(84532, address(first)), 2);
+        _submitAdapter(1); // Late delivery of a proposal from before resume.
+        assertEq(MockSystem(SYSTEM).count(), 1);
+        _submitAdapter(4);
+        assertEq(MockSystem(SYSTEM).recipients(1), address(first));
+    }
+
+    function test_closedExitRefusesPolicyUpdatesAndIgnoresInflightCallbacks() public {
+        ProvisoExit exit = _register(address(this), 2);
+        vm.expectRevert(ProvisoFactory.NotExit.selector);
+        factory.publishTriggers(address(this), VAULT, 0);
+
+        vm.recordLogs();
+        exit.close();
+        _relayPolicy(1);
+        assertFalse(_subscribed(ADD));
+        assertEq(watcher.exits(84532, VAULT).length, 0);
+        exit.onChange(address(watcher), 2, address(42), block.timestamp);
+        vm.expectRevert(ProvisoFactory.NotExit.selector);
+        exit.setPolicy(2, 0);
+        assertEq(exit.triggers(), 0);
     }
 }
