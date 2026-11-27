@@ -46,6 +46,11 @@ contract ProvisoWatcher is AbstractReactive {
         OWNER = msg.sender;
     }
 
+    /// @notice Anyone can settle watcher debt from its lREACT balance. The system contract receives the payment.
+    function coverDebt() external {
+        _coverDebt();
+    }
+
     /// @notice Serve a ProvisoFactory on another chain. The factory is deployed after this contract, since every exit
     /// it creates names this contract as the only sender it takes callbacks from.
     function setFactory(uint256 chainId_, address factory_) external {

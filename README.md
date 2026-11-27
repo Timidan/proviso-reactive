@@ -15,7 +15,7 @@ That happens. On 2 Nov 2026 the curator of К3 cbMaxxxing USDC on Base queued 5,
 
 ## How it works
 
-**Branch status: not deployed.** Trigger-specific routing, pause/resume and the page's debt checks are local changes. The addresses, transactions and gas measurements under [Testnet runs](#testnet-runs) belong to the earlier deployed version.
+**Branch status: not deployed.** Trigger-specific routing, pause/resume, watcher debt settlement and the page's debt checks are local changes. The addresses, transactions and gas measurements under [Testnet runs](#testnet-runs) belong to the earlier deployed version.
 
 ```
 Base, Ethereum, …                         Reactive Network
@@ -145,7 +145,7 @@ git clone --recursive https://github.com/Timidan/proviso-reactive && cd proviso-
 forge test
 ```
 
-The two routing tests run locally (`forge test --match-contract RoutingTest`). They relay factory logs from two owners into the watcher, check selector subscriptions and callback recipients through a stand-in for Omni, and exercise pause, resume, stale logs and close. Run the page's debt-status check with `node --test test/delivery-status.test.mjs` (Node 22).
+Three watcher tests run locally (`forge test --match-contract RoutingTest`). Two relay factory logs into the watcher and check subscriptions, callback recipients, pause, resume, stale logs and close. One checks that a third party can settle the reported debt from the watcher's balance and that the payment goes to the system contract. Run the page's debt-status check with `node --test test/delivery-status.test.mjs` (Node 22).
 
 The five vault tests fork Base Sepolia and Base, and use Morpho's live contracts. They reach both through public RPCs, which sometimes drop requests; to use others, set `BASE_SEPOLIA_RPC` and `BASE_RPC`.
 - **Full path:** the factory, the watcher and the exit, fed the real `Submit` log from К3's 2 Nov AERO cap on Base. It checks three things:
@@ -173,7 +173,9 @@ Each owner pays for their own exit:
 - **Callbacks:** paid from the ETH you send to the exit. `coverDebt()` settles any shortfall, and `withdrawEth` returns what's left.
 - **The watcher:** pays lREACT on Lasna for policy updates and matching submissions. A vault whose owners all select every trigger gets the original four subscriptions.
 
-Any positive debt suspends the corresponding leg. To restore delivery, anyone can call `depositTo(watcher)` on the Omni system contract (`0x8888888888888888888888888888888888888888`) with lREACT, or `depositTo(exit)` on that exit's callback proxy with destination ETH. Cover the whole debt. Excess becomes fee reserves. A plain transfer to an indebted contract only increases its balance. An open exit can re-publish its policy with `setPolicy` after watcher downtime. Check the vault's queue for missed changes. The relay does not retry callbacks rejected for debt. [Billing and reserves](https://dev.reactive.network/economy) · [Callback status](https://dev.reactive.network/reactscan#callback-lifecycle)
+Any positive debt suspends the corresponding leg. If the watcher or exit already holds enough native currency, anyone can call its `coverDebt()` to pay the provider from that balance. The caller pays gas. On the earlier deployed watcher, use `depositTo` instead.
+
+To settle with new funds, call `depositTo(watcher)` on the Omni system contract (`0x8888888888888888888888888888888888888888`) with lREACT, or `depositTo(exit)` on that exit's callback proxy with destination ETH. Cover the whole debt. Excess becomes fee reserves. A plain transfer to an indebted watcher or exit only increases its balance. An open exit can re-publish its policy with `setPolicy` after watcher downtime. Check the vault's queue for missed changes. The relay does not retry callbacks rejected for debt. [Billing and reserves](https://dev.reactive.network/economy) · [Callback status](https://dev.reactive.network/reactscan#callback-lifecycle)
 
 The following figures come from the earlier deployment.
 

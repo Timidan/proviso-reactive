@@ -3,6 +3,7 @@ pragma solidity ^0.8.29;
 
 import { Test, Vm } from "forge-std/Test.sol";
 import { IReactive } from "@reactive/src/interfaces/IReactive.sol";
+import { IPayable } from "@reactive/src/interfaces/IPayable.sol";
 import { ISystemContract } from "@reactive/src/interfaces/ISystemContract.sol";
 import { ProvisoWatcher } from "../src/ProvisoWatcher.sol";
 import { ProvisoExit } from "../src/ProvisoExit.sol";
@@ -12,6 +13,7 @@ import { MockToken } from "./MockToken.sol";
 
 /// @notice Stands in for Reactive's system contract and records the callbacks the watcher asks for.
 contract MockSystem {
+    receive() external payable {}
     address[] public recipients;
     bytes public payload;
     mapping(bytes32 => bool) public subscribed;
@@ -31,7 +33,7 @@ contract MockSystem {
 }
 
 abstract contract WatcherTest is Test {
-    address constant SYSTEM = 0x8888888888888888888888888888888888888888;
+    address payable constant SYSTEM = payable(0x8888888888888888888888888888888888888888);
     uint256 constant SUBMIT = uint256(keccak256("Submit(bytes4,bytes,uint256)"));
     ProvisoWatcher watcher;
     ProvisoFactory factory;
@@ -238,5 +240,15 @@ contract RoutingTest is WatcherTest {
         vm.expectRevert(ProvisoFactory.NotExit.selector);
         exit.setPolicy(2, 0);
         assertEq(exit.triggers(), 0);
+    }
+
+    function test_anyoneCanSettleWatcherDebtFromItsBalance() public {
+        vm.deal(address(watcher), 0.5 ether);
+        vm.mockCall(SYSTEM, abi.encodeCall(IPayable.debt, (address(watcher))), abi.encode(0.1 ether));
+        uint256 before = SYSTEM.balance;
+        vm.prank(address(42));
+        watcher.coverDebt();
+        assertEq(SYSTEM.balance - before, 0.1 ether);
+        assertEq(address(watcher).balance, 0.4 ether);
     }
 }
