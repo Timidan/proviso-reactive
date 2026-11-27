@@ -178,7 +178,7 @@ async function exitInfo(client, r, exitLogs, watched) {
     client.readContract({ address: r.exit, abi: exitAbi, functionName: 'maxPenalty' }),
     client.getBalance({ address: r.exit }),
     callbackFees(client, r.exit),
-    net.watcher.policyRouting && !r.closed && !r.earlierFactory ? lasna.readContract({ address: net.watcher.address, abi: watcherAbi,
+    net.watcher.policyRouting && !r.earlierFactory ? lasna.readContract({ address: net.watcher.address, abi: watcherAbi,
       functionName: 'triggerMask', args: [BigInt(r.chain.id), r.exit] }).catch(() => null) : null,
   ]);
   const approved = new Map();
@@ -278,7 +278,9 @@ function watchingTable(groups, watcherDebt) {
         h('td', { class: 'num mono' }, `${Number(formatUnits(x.maxPenalty, 16))}%`),
         h('td', { class: 'num mono' }, amount(x.balance, 18, 'ETH'), h('span', { class: 'meta' },
           x.reserves === null ? 'Fee reserves unknown' : `Fee reserves · ${amount(x.reserves, 18, 'ETH')}`)),
-        h('td', {}, h('span', { class: cls }, status), !x.closed && (x.debt > 0n || (!x.earlierFactory && watcherDebt > 0n))
+        h('td', {}, h('span', { class: cls }, status),
+          x.closed && x.mask > 0 ? h('span', { class: 'meta' }, 'After watcher recovery, call close() again on this exit.') : null,
+          !x.closed && (x.debt > 0n || (!x.earlierFactory && watcherDebt > 0n))
           ? h('a', { class: 'meta', href: `https://dev.reactive.network/economy#funding-${x.debt > 0n ? 'callback' : 'reactive'}-contracts`,
               target: '_blank', rel: 'noopener' }, 'How to settle') : null));
     }),

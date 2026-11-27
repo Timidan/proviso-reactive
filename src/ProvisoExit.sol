@@ -119,7 +119,7 @@ contract ProvisoExit is AbstractCallback {
 
     /// @notice Stop watching: the watcher drops this exit. Withdraw the ETH and revoke the share approval separately.
     function close() external onlyOwner {
-        _policy(0, maxPenalty); // Disable callbacks already in flight.
+        if (triggers != 0) _policy(0, maxPenalty); // Disable callbacks already in flight.
         IProvisoFactory(FACTORY).close(OWNER, address(VAULT));
     }
 

@@ -231,15 +231,21 @@ contract RoutingTest is WatcherTest {
         vm.expectRevert(ProvisoFactory.NotExit.selector);
         factory.publishTriggers(address(this), VAULT, 0);
 
-        vm.recordLogs();
-        exit.close();
-        _relayPolicy(1);
-        assertFalse(_subscribed(ADD));
-        assertEq(watcher.exits(84532, VAULT).length, 0);
+        exit.close(); // Watcher offline for this log.
         exit.onChange(address(watcher), 2, address(42), block.timestamp);
         vm.expectRevert(ProvisoFactory.NotExit.selector);
         exit.setPolicy(2, 0);
         assertEq(exit.triggers(), 0);
+
+        ProvisoExit replacement = _register(address(this), 1);
+        vm.recordLogs();
+        exit.close();
+        _relayPolicy(1);
+        assertFalse(_subscribed(ADD));
+        assertEq(factory.exitOf(address(this), VAULT), address(replacement));
+        address[] memory active = watcher.exits(84532, VAULT);
+        assertEq(active.length, 1);
+        assertEq(active[0], address(replacement));
     }
 
     function test_anyoneCanSettleWatcherDebtFromItsBalance() public {

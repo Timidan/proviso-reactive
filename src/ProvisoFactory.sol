@@ -17,6 +17,7 @@ contract ProvisoFactory {
     /// on a popular vault and make the watcher loop over them on every change.
     uint256 public immutable MIN_FUNDING;
     mapping(address owner => mapping(address vault => address)) public exitOf;
+    mapping(address exit => bool) private _closed;
 
     event WatchTriggers(address indexed vault, address indexed exit, uint8 triggers);
     event Registered(address indexed owner, address indexed vault, address exit);
@@ -60,11 +61,14 @@ contract ProvisoFactory {
         emit WatchTriggers(vault_, msg.sender, triggers_);
     }
 
-    /// @notice Called by an exit when its owner closes it.
+    /// @notice A retired exit can repeat its removal notice if the watcher missed it.
     function close(address owner_, address vault_) external {
-        if (msg.sender != exitOf[owner_][vault_]) revert NotExit();
-        delete exitOf[owner_][vault_];
-        emit Closed(owner_, vault_, msg.sender);
+        if (!_closed[msg.sender]) {
+            if (msg.sender != exitOf[owner_][vault_]) revert NotExit();
+            delete exitOf[owner_][vault_];
+            _closed[msg.sender] = true;
+            emit Closed(owner_, vault_, msg.sender);
+        }
         emit WatchTriggers(vault_, msg.sender, 0);
     }
 }

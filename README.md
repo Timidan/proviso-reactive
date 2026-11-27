@@ -40,7 +40,7 @@ ProvisoExit.onChange(change) ◀──callback─────── one callback
   - It holds your policy: the collateral tokens and adapters you approve, which changes trigger an exit, and the largest penalty you'll pay.
   - The exit checks its current policy when a callback arrives. It logs `Allowed` if the subject is approved or the trigger is now off. Subject approvals and penalty limits stay on the vault's chain.
   - Call `setPolicy(0, maxPenalty)` to pause while keeping the exit, its ETH and its share approval. Resume with the desired bits (collateral 1, adapter 2, shorter wait 4) and your chosen penalty limit. Check `watcher.triggerMask(chainId, exit)` on Lasna after enabling a trigger. Subscriptions start when the watcher processes the update. Changes missed in the meantime are not replayed.
-  - Closing disables in-flight callbacks at the exit. While paused, callbacks cannot redeem. If you resume before a previously requested callback arrives, it checks the resumed policy.
+  - Closing disables in-flight callbacks at the exit. If the Watching table still shows removal pending after watcher recovery, the owner can call `close()` on that same exit again. This repeats its removal notice and preserves any newer registration. While paused, callbacks cannot redeem. If you resume before a previously requested callback arrives, it checks the resumed policy.
   - On a policy violation it redeems your approved shares to your own wallet. If the vault can't pay that out, it takes what it can:
     1. Idle cash, and the free cash in the vault's liquidity market, with no penalty.
     2. The rest from the vault's other Morpho markets with `forceDeallocate`, at the vault's penalty, if that penalty is no higher than your maximum.
@@ -127,7 +127,7 @@ The same runs were first made on two older deployments. Their contracts are veri
 - **Three tables, with no wallet needed:**
   - **Exits:** every exit's result, what it paid out, any penalty, and how far ahead of the change the deposit left.
   - **Queued now:** on vaults with an open exit, changes Proviso reads that the curator has not applied yet.
-  - **Watching:** the live page lists exit policies, ETH balances and watcher membership. This branch also reads the watcher's system-contract debt and each exit's callback-proxy debt and fee reserves. It flags blocked delivery and unreadable debt. With the new watcher configured it compares both chains' trigger masks.
+  - **Watching:** the live page lists exit policies, ETH balances and watcher membership. On this branch, loading the page also checks the watcher's system-contract debt and each exit's callback-proxy debt and fee reserves. With the new watcher configured it compares trigger masks and flags closed exits whose triggers are still active on Lasna.
 - **Look:** it shares the original [Proviso](https://proviso.timidan.xyz)'s header, type, colours and tables.
 - **Protect a deposit.** Connect a wallet and enter a vault. The page:
   - fills the approved list with the collateral the vault lends against now and its adapters;
@@ -138,10 +138,10 @@ Serve the folder with any static server, for example `python3 -m http.server --d
 
 ## Run it
 
-You need [Foundry](https://getfoundry.sh) and `jq`.
+Run from the local `reactive-native` checkout with [Foundry](https://getfoundry.sh). The deployment script also uses `jq`.
 
 ```bash
-git clone --recursive https://github.com/Timidan/proviso-reactive && cd proviso-reactive
+git submodule update --init --recursive
 forge test
 ```
 

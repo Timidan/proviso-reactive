@@ -7,7 +7,13 @@ export function triggerWords(t) {
 }
 
 export function deliveryStatus(x, watcherDebt, policyRouting) {
-  if (x.closed) return ['Closed', 'r-none'];
+  if (x.closed) {
+    if (policyRouting && !x.earlierFactory) {
+      if (x.mask === null) return ['Closed · watcher status unknown', 'r-none'];
+      if (x.mask > 0) return ['Closed · watcher removal pending', 'r-out'];
+    }
+    return ['Closed', 'r-none'];
+  }
   if (x.debt > 0n) return [`Callbacks blocked · ${formatUnits(x.debt, 18)} ETH owed`, 'r-out'];
   if (policyRouting && x.earlierFactory) return ['Earlier watcher · routing unverified', 'r-none'];
   if (watcherDebt > 0n) return [`Watcher blocked · ${formatUnits(watcherDebt, 18)} lREACT owed`, 'r-out'];
