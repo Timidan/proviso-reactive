@@ -15,8 +15,6 @@ That happens. On 2 Nov 2026 the curator of К3 cbMaxxxing USDC on Base queued 5,
 
 ## How it works
 
-**Branch status: not deployed.** Trigger-specific routing, pause/resume, watcher debt settlement and the page's debt checks are local changes. The addresses, transactions and gas measurements under [Testnet runs](#testnet-runs) belong to the earlier deployed version.
-
 ```
 Base, Ethereum, …                         Reactive Network
 ─────────────────                         ────────────────
@@ -49,18 +47,18 @@ ProvisoExit.onChange(change) ◀──callback─────── one callback
 
 ## Testnet runs
 
-One watcher on Reactive Lasna serves factories on Base Sepolia and Ethereum Sepolia. Everything below was deployed from commit `a3823e2`, and every Proviso contract is verified on Sourcify. The vaults are created with Morpho's own Vault V2 factories and use test tokens. Each has the 3-day wait Steakhouse High Yield USDC has on Base.
+One watcher on Reactive Lasna serves factories on Base Sepolia and Ethereum Sepolia. Everything below was deployed from commit `3b2ae14`, and every Proviso contract is verified on Sourcify. The vaults are created with Morpho's own Vault V2 factories and use test tokens. Each has the 3-day wait Steakhouse High Yield USDC has on Base.
 
 | Contract | Chain | Address | Source |
 |---|---|---|---|
-| ProvisoWatcher | Reactive Lasna | [`0xfDdDa7D2…173c`](https://lasna.reactscan.net/address/0xfDdDa7D2a52127443D02812b7A8680f052f1173c) | [Sourcify](https://repo.sourcify.dev/5318007/0xfDdDa7D2a52127443D02812b7A8680f052f1173c) |
-| ProvisoFactory | Base Sepolia | [`0x98fFbaA2…3b77`](https://sepolia.basescan.org/address/0x98fFbaA2edD8F123986bDe968e8B4E5879733b77) | [Sourcify](https://repo.sourcify.dev/84532/0x98fFbaA2edD8F123986bDe968e8B4E5879733b77) |
-| ProvisoFactory | Ethereum Sepolia | [`0x0c26d1b9…B503`](https://sepolia.etherscan.io/address/0x0c26d1b94621cd8e3965A01F77dcD684E038B503) | [Sourcify](https://repo.sourcify.dev/11155111/0x0c26d1b94621cd8e3965A01F77dcD684E038B503) |
-| ProvisoExit, run 1 | Base Sepolia | [`0xc65D816B…1261`](https://sepolia.basescan.org/address/0xc65D816B319A24dc394275CCe6E5DfF7b72d1261) | [Sourcify](https://repo.sourcify.dev/84532/0xc65D816B319A24dc394275CCe6E5DfF7b72d1261) |
-| ProvisoExit, run 2 | Ethereum Sepolia | [`0x06Fe7361…deCC`](https://sepolia.etherscan.io/address/0x06Fe7361371506D2718FfA3Ba829f274ab60deCC) | [Sourcify](https://repo.sourcify.dev/11155111/0x06Fe7361371506D2718FfA3Ba829f274ab60deCC) |
-| ProvisoExit, run 3 | Base Sepolia | [`0xD782c5c7…68a5`](https://sepolia.basescan.org/address/0xD782c5c7363f258A40ddE55a9323fF36a94368a5) | [Sourcify](https://repo.sourcify.dev/84532/0xD782c5c7363f258A40ddE55a9323fF36a94368a5) |
-| Lent-out test vault | Base Sepolia | [`0x0e8564A0…9303`](https://sepolia.basescan.org/address/0x0e8564A0898837d793871d062d83782d21cE9303) | Morpho |
-| Idle test vault | Ethereum Sepolia | [`0x52f9B9e9…Fce1`](https://sepolia.etherscan.io/address/0x52f9B9e9eBEc1fBAEC97A79cBEaD385728a4Fce1) | Morpho |
+| ProvisoWatcher | Reactive Lasna | [`0x629789A7…B57F`](https://lasna.reactscan.net/address/0x629789A7692F75CDcD7249F3c0ef6B0332f1B57F) | [Sourcify](https://repo.sourcify.dev/5318007/0x629789A7692F75CDcD7249F3c0ef6B0332f1B57F) |
+| ProvisoFactory | Base Sepolia | [`0x87CC7ba7…95c2`](https://sepolia.basescan.org/address/0x87CC7ba7760e65F29F377ee4b10e157e179A95c2) | [Sourcify](https://repo.sourcify.dev/84532/0x87CC7ba7760e65F29F377ee4b10e157e179A95c2) |
+| ProvisoFactory | Ethereum Sepolia | [`0x2a919577…7f2A`](https://sepolia.etherscan.io/address/0x2a91957752390A8e0B9915Ac4a7c410be4Ee7f2A) | [Sourcify](https://repo.sourcify.dev/11155111/0x2a91957752390A8e0B9915Ac4a7c410be4Ee7f2A) |
+| ProvisoExit, run 1 | Base Sepolia | [`0x3E02bC9D…d9ec`](https://sepolia.basescan.org/address/0x3E02bC9D0616EDaDfb214b102503454f1147d9ec) | [Sourcify](https://repo.sourcify.dev/84532/0x3E02bC9D0616EDaDfb214b102503454f1147d9ec) |
+| ProvisoExit, run 2 | Ethereum Sepolia | [`0x96513266…36f9`](https://sepolia.etherscan.io/address/0x965132665FC8cDc33a4c4BA05D7f8a3ABb4236f9) | [Sourcify](https://repo.sourcify.dev/11155111/0x965132665FC8cDc33a4c4BA05D7f8a3ABb4236f9) |
+| ProvisoExit, run 3 | Base Sepolia | [`0xb40E3e57…B489`](https://sepolia.basescan.org/address/0xb40E3e570ef96b732Ddb3200e2b2C32428e5B489) | [Sourcify](https://repo.sourcify.dev/84532/0xb40E3e570ef96b732Ddb3200e2b2C32428e5B489) |
+| Lent-out test vault | Base Sepolia | [`0xE8568f81…4F4E`](https://sepolia.basescan.org/address/0xE8568f81837Fb9048f2fE478847822db4C7e4F4E) | Morpho |
+| Idle test vault | Ethereum Sepolia | [`0xECA89026…cB6d`](https://sepolia.etherscan.io/address/0xECA890267CD7e4Ae565016F4bE4fC270b31ccB6d) | Morpho |
 
 ### 1. Unapproved collateral, vault's cash lent out (Base Sepolia)
 
@@ -73,11 +71,11 @@ A plain redeem can't pay. The exit moved 69.93 out of market B at the 1% penalty
 
 | Step | Chain | Transaction |
 |---|---|---|
-| Owner registers | Base Sepolia | [`0xcdf1574c…0068d3`](https://sepolia.basescan.org/tx/0xcdf1574c42739e05110ebfaea8d89c608798f2128d3073c51a713b4a860068d3) |
-| Watcher subscribes to the vault | Lasna | [`0x9827cbd1…6dafaba7`](https://lasna.reactscan.net/tx/0x9827cbd1849150d3b372b686771bb1e2f4317129e88de9b07677b0dd6dafaba7) |
-| Curator queues an unapproved collateral | Base Sepolia | [`0xa713e375…b3bac0f`](https://sepolia.basescan.org/tx/0xa713e375454e152235fa7818c81414fa39739a9171b169b14fd594b3fb3bac0f) |
-| Watcher sends the callback | Lasna | [`0x22a70d31…d36f5d`](https://lasna.reactscan.net/tx/0x22a70d319a460d921374516cdf44ff8f130f7e6ab5c3bd15c322b2c252d36f5d) |
-| Exit takes 69.93 at the penalty (`Exited`) | Base Sepolia | [`0xa86476fc…4300f71`](https://sepolia.basescan.org/tx/0xa86476fc352dc8c87d35e222cf0a00e88a2b81310d277f6f8be2ad054d300f71) |
+| Owner registers | Base Sepolia | [`0x3f9e7615…2ce767`](https://sepolia.basescan.org/tx/0x3f9e76154486417c83541604e93db23c6bf39469d5f4e4a39279a1c7b82ce767) |
+| Watcher subscribes to the vault's change types | Lasna | [`0x89899c76…d00e4a`](https://lasna.reactscan.net/tx/0x89899c765cb34183ef43c04435b5c180b1478686259aefa79589123c95d00e4a) |
+| Curator queues an unapproved collateral | Base Sepolia | [`0x66bc3f29…cdbd7e`](https://sepolia.basescan.org/tx/0x66bc3f29a90c0ad3307971c39697c46c5d3cb0489d572eb2eeff4a4e21cdbd7e) |
+| Watcher sends the callback | Lasna | [`0x31335eed…f939b0`](https://lasna.reactscan.net/tx/0x31335eed598c8bd63f0ed515d8c60918c1199c6263a7cc10a021351fb9f939b0) |
+| Exit takes 69.93 at the penalty (`Exited`) | Base Sepolia | [`0x13acc33b…17139e`](https://sepolia.basescan.org/tx/0x13acc33ba452d66957105ceb6e15ed9854e60387d814757f6962b0d56317139e) |
 
 ### 2. Unapproved adapter, second chain (Ethereum Sepolia)
 
@@ -85,16 +83,16 @@ The same watcher picked up a registration on Ethereum Sepolia. The curator queue
 
 | Step | Chain | Transaction |
 |---|---|---|
-| Owner registers | Ethereum Sepolia | [`0x8b39d088…6e5addb`](https://sepolia.etherscan.io/tx/0x8b39d088d50e15bb8a3d9de0826df22cd77125e732377386a5d2179f46e5addb) |
-| Watcher subscribes to the vault | Lasna | [`0x38293bc4…66c4c5b`](https://lasna.reactscan.net/tx/0x38293bc45223f9e65830a67cdfa8cd5a18883e0b477fe7dd647a15d100ff4c5b) |
-| Curator queues an adapter | Ethereum Sepolia | [`0xaf1c75bf…7f1a3`](https://sepolia.etherscan.io/tx/0xaf1c75bf83f7e9c80b46c8071e323c8c86180196fabbe8f1ea8131cfc007f1a3) |
-| Watcher sends the callback | Lasna | [`0xdacd74f1…9ec35`](https://lasna.reactscan.net/tx/0xdacd74f18ff47a792c72865e0619ecd21d3f9915b48ca876f94d839aab09ec35) |
-| Exit redeems all 100 (`Exited`) | Ethereum Sepolia | [`0x153a53d9…9401bb`](https://sepolia.etherscan.io/tx/0x153a53d95acec4ceadabdda2587513fe6baf075742c3307fe53476c6ee9401bb) |
+| Owner registers | Ethereum Sepolia | [`0xe696681c…fcd914`](https://sepolia.etherscan.io/tx/0xe696681c9406e884934e61cb351b428842029b1c2a99f690b1bef5bf4efcd914) |
+| Watcher subscribes to the vault's change types | Lasna | [`0x6bcbf29c…580e7f`](https://lasna.reactscan.net/tx/0x6bcbf29cf5d89a84431e60be2858c644150d7e899927ed5cc3f05b253c580e7f) |
+| Curator queues an adapter | Ethereum Sepolia | [`0x3291b594…87d796`](https://sepolia.etherscan.io/tx/0x3291b594b857a5e4b0e9cd0fbc38a48a32cceecf9d4100cabf2236903487d796) |
+| Watcher sends the callback | Lasna | [`0x491b3d86…3cd84a`](https://lasna.reactscan.net/tx/0x491b3d865db8996725f961d06dee39037719a9f7cc2e5a7e2172ca6f5a3cd84a) |
+| Exit redeems all 100 (`Exited`) | Ethereum Sepolia | [`0x528aa638…76013c`](https://sepolia.etherscan.io/tx/0x528aa63855f69e3b54bdbc1d646528945fa6c52d8c7558e368f720b1dd76013c) |
 
 ### 3. Closing, registering through the page, then a shorter wait (Base Sepolia)
 
 This run used the same lent-out vault:
-1. The owner closed the first exit, and the watcher unsubscribed from the vault.
+1. The owner closed the first exit, and the watcher dropped it and unsubscribed from the vault's change types.
 2. The owner deposited 50 more, which went to market A.
 3. The owner registered again through the page in [web/](web/), which also approved the new exit to spend the shares.
 4. The curator queued a shorter wait on cap increases, from 3 days to 1.
@@ -103,23 +101,24 @@ The exit took market A's free 50 with no penalty, paid the penalty only on marke
 
 | Step | Chain | Transaction |
 |---|---|---|
-| Owner closes the first exit | Base Sepolia | [`0x1b3c1e6b…cfc37e`](https://sepolia.basescan.org/tx/0x1b3c1e6bdf9913c36b6edbc9156da3f0d9aaad458219181f769fd6ce14cfc37e) |
-| Watcher drops it and unsubscribes | Lasna | [`0xc9ec9b22…0963c9`](https://lasna.reactscan.net/tx/0xc9ec9b226209de1bb145066ab268d0e0ef7eb1e34ec66cdfc86f5602bc0963c9) |
-| Owner registers through the page | Base Sepolia | [`0x0ae8cbf5…3bd630`](https://sepolia.basescan.org/tx/0x0ae8cbf5ee4ee42cb471c74eb14aa0f7d7b87fc6e9d6f7dee3b20be8bf3bd630) |
-| Watcher subscribes again | Lasna | [`0x47485050…66c62c`](https://lasna.reactscan.net/tx/0x474850505fc317f3458f787409d60de4cee1c235975bea99003c839f4966c62c) |
-| Curator queues a shorter wait | Base Sepolia | [`0x31742a75…80542f`](https://sepolia.basescan.org/tx/0x31742a7598bc22f610f61b9a533cae499238e67f82d9e0e4f0df3e07ff80542f) |
-| Watcher sends the callback | Lasna | [`0xeb132637…2a2653`](https://lasna.reactscan.net/tx/0xeb1326378f93d2507ed9c0f46422f37031f059e32f24ecf8574b41e3d55a2653) |
-| Exit takes 50.02 (`Exited`) | Base Sepolia | [`0x8847bb67…8cc9bd7`](https://sepolia.basescan.org/tx/0x8847bb67a492cb407fdc27a71c0de37b96f3ebf070eecfa1a1b311e668cc9bd7) |
+| Owner closes the first exit | Base Sepolia | [`0x5468654c…d945ff`](https://sepolia.basescan.org/tx/0x5468654ce6c2a50de244efb8c0bcc029ad8384b1e126108694a5bd5178d945ff) |
+| Watcher drops it and unsubscribes | Lasna | [`0x79ccbc7f…08e77c`](https://lasna.reactscan.net/tx/0x79ccbc7faaf0581367880c97578d11136ebf9dd5274a0bc4a1ff2acd6b08e77c) |
+| Owner registers through the page | Base Sepolia | [`0x025b2288…ccef13`](https://sepolia.basescan.org/tx/0x025b2288b0ac9a2da6457f6ad4004ab8bd429d362b3bd45c797fb5f36eccef13) |
+| Watcher subscribes again | Lasna | [`0x5f828aab…adf570`](https://lasna.reactscan.net/tx/0x5f828aabb3f6698c8360c6661dead8aa830d79d8c39f212bc2110ac0c6adf570) |
+| Curator queues a shorter wait | Base Sepolia | [`0xa7a567f6…0669d3`](https://sepolia.basescan.org/tx/0xa7a567f676cb7768bc9f47e9582826a9767c9f5d2edbdda2ec63d12c670669d3) |
+| Watcher sends the callback | Lasna | [`0xcf6d5d00…af3b73`](https://lasna.reactscan.net/tx/0xcf6d5d00384b189c07618070a5b7711240a3064cc3c3d9283e050cc1d9af3b73) |
+| Exit takes 50.02 (`Exited`) | Base Sepolia | [`0xb9d5ba97…cd9c89`](https://sepolia.basescan.org/tx/0xb9d5ba97f7c3a740747767d43c78ec51997679e64ab4be8a11b22917c9cd9c89) |
 
 Every address and hash is in [deployments/testnet.env](deployments/testnet.env).
 
 ### Earlier deployments
 
-The same runs were first made on two older deployments. Their contracts are verified on Sourcify from the commits they were built from, and their exits are now closed.
+The same runs were first made on three older deployments. Their contracts are verified on Sourcify from the commits they were built from, and their exits are now closed.
 - **Commit `68d0f75`:** the first, single-vault version. See [deployments/testnet-v1.env](deployments/testnet-v1.env).
 - **Commits `49fb0aa` and `6bb9aba`:** the same three runs, plus a page registration that raced an exit left over from the first version. See [deployments/testnet-v2.env](deployments/testnet-v2.env).
   - `49fb0aa`'s exit also paid the penalty on the liquidity market's free cash. `6bb9aba` fixed that.
   - Its watcher carried 1,000,000 gas per callback, against 3,000,000 now.
+- **Commit `a3823e2`:** the same three runs, before routing by trigger: its watcher subscribed to every change type on a vault and called every exit there. See [deployments/testnet-v3.env](deployments/testnet-v3.env).
 
 ## The page
 
@@ -127,7 +126,7 @@ The same runs were first made on two older deployments. Their contracts are veri
 - **Three tables, with no wallet needed:**
   - **Exits:** every exit's result, what it paid out, any penalty, and how far ahead of the change the deposit left.
   - **Queued now:** on vaults with an open exit, changes Proviso reads that the curator has not applied yet.
-  - **Watching:** the live page lists exit policies, ETH balances and watcher membership. On this branch, loading the page also checks the watcher's system-contract debt and each exit's callback-proxy debt and fee reserves. With the new watcher configured it compares trigger masks and flags closed exits whose triggers are still active on Lasna.
+  - **Watching:** the live page lists exit policies, ETH balances and watcher membership. Loading the page also checks the watcher's system-contract debt and each exit's callback-proxy debt and fee reserves. It compares trigger masks and flags closed exits whose triggers are still active on Lasna.
 - **Look:** it shares the original [Proviso](https://proviso.timidan.xyz)'s header, type, colours and tables.
 - **Protect a deposit.** Connect a wallet and enter a vault. The page:
   - fills the approved list with the collateral the vault lends against now and its adapters;
@@ -138,10 +137,10 @@ Serve the folder with any static server, for example `python3 -m http.server --d
 
 ## Run it
 
-Run from the local `reactive-native` checkout with [Foundry](https://getfoundry.sh). The deployment script also uses `jq`.
+You need [Foundry](https://getfoundry.sh); the deployment script also uses `jq`.
 
 ```bash
-git submodule update --init --recursive
+git clone --recursive https://github.com/Timidan/proviso-reactive && cd proviso-reactive
 forge test
 ```
 
@@ -156,13 +155,13 @@ The five vault tests fork Base Sepolia and Base, and use Morpho's live contracts
 - **The real vault:** a Base mainnet fork of Steakhouse High Yield USDC with a 1,000 USDC deposit. It checks the plain redeem, and a penalty exit through the vault's real markets with the redeem forced to fail.
 - **Cash lent out:** runs 1 and 3 above, on the vault from [test/LentOutVault.sol](test/LentOutVault.sol), the same code that deployed them. It also checks that an owner whose maximum penalty is below the vault's keeps the deposit where it is.
 
-### Deploying this branch
+### Deploying your own
 
 1. Fund the deployment wallet with lREACT on Lasna (5318007) and gas ETH on Base Sepolia (84532) and Ethereum Sepolia (11155111). Deploy a new `ProvisoWatcher` on Lasna with `WATCHER_FUNDING` (default 0.5 lREACT), plus gas. [Lasna funding](https://dev.reactive.network/reactive-mainnet#get-testnet-react)
 2. Deploy one new `ProvisoFactory` per destination. Use the existing Morpho Vault V2 factory and Reactive callback proxy addresses in [script/deploy.sh](script/deploy.sh), the **new** watcher address, and a minimum registration of 0.001 ETH. From the watcher's owner call `setFactory(chainId, newFactory)` for each chain before registering. A watcher binds one factory per chain. [Destination proxies](https://dev.reactive.network/origins-and-destinations#testnet-chains)
 3. Owners register at the new factory with their policy, fund the new exit with at least the minimum and approve that exit to spend vault shares. Existing vaults, deposits, adapters and markets can be reused. Each old exit permanently trusts its old watcher. To retire one, revoke the old share allowance, close the exit, settle outstanding debt and use `withdrawEth` to recover the exit's remaining ETH. Review changes already pending during migration.
 4. For the full two-chain demo, `DEPLOYMENTS=deployments/reactive-native.env ./script/deploy.sh` takes those steps through registration and approval using the configured deployment wallet. Start with a fresh deployment record and a shell without old deployment-address variables. The script also builds fresh demo vaults and deposits, and funds its two exits with 0.005 ETH on Base Sepolia and 0.01 ETH on Ethereum Sepolia. To reuse vaults, carry out steps 1–3 against their existing addresses instead. The script reads the funded signer from the existing local signer configuration (`PRIVATE_KEY` in `.env`). Verify the new deployments separately on Sourcify.
-5. After deployment, set the new watcher address and `policyRouting: true` in [web/config.js](web/config.js), put each new factory first, and retain the old addresses and start blocks for historical rows. Publish the static page separately. The checked-in configuration still points at the earlier deployment.
+5. After deployment, set the new watcher address and `policyRouting: true` in [web/config.js](web/config.js), put each new factory first, and retain the old addresses and start blocks for historical rows. Publish the static page separately.
 
 `./script/queue.sh <vault> collateral <token>`, `./script/queue.sh <vault> adapter <address>` and `./script/queue.sh <vault> wait` queue demo changes after registration and share approval. Set `RPC` for Ethereum Sepolia. For on-chain execution evidence, use two exits on one vault with different triggers and follow the origin `Submit`, Lasna `Told` recipient count and the destination `Exited` receipt and wallet balance. [Tracing callbacks on Reactscan](https://dev.reactive.network/reactscan#callback-lifecycle)
 
@@ -173,18 +172,18 @@ Each owner pays for their own exit:
 - **Callbacks:** paid from the ETH you send to the exit. `coverDebt()` settles any shortfall, and `withdrawEth` returns what's left.
 - **The watcher:** pays lREACT on Lasna for policy updates and matching submissions. A vault whose owners all select every trigger gets the original four subscriptions.
 
-Any positive debt suspends the corresponding leg. If the watcher or exit already holds enough native currency, anyone can call its `coverDebt()` to pay the provider from that balance. The caller pays gas. On the earlier deployed watcher, use `depositTo` instead.
+Any positive debt suspends the corresponding leg. If the watcher or exit already holds enough native currency, anyone can call its `coverDebt()` to pay the provider from that balance. The caller pays gas.
 
 To settle with new funds, call `depositTo(watcher)` on the Omni system contract (`0x8888888888888888888888888888888888888888`) with lREACT, or `depositTo(exit)` on that exit's callback proxy with destination ETH. Cover the whole debt. Excess becomes fee reserves. A plain transfer to an indebted watcher or exit only increases its balance. An open exit can re-publish its policy with `setPolicy` after watcher downtime. Check the vault's queue for missed changes. The relay does not retry callbacks rejected for debt. [Billing and reserves](https://dev.reactive.network/economy) · [Callback status](https://dev.reactive.network/reactscan#callback-lifecycle)
 
-The following figures come from the earlier deployment.
+Measured on the runs above:
 
 | What | Gas | Cost |
 |---|---|---|
-| Watcher handles one queued change | | about 0.013 lREACT on each of the three runs |
-| Penalty exit callback, Base Sepolia | 526,409 | 0.0000038 ETH from the exit, about 1.2 times gas at the chain's gas price |
-| Shorter-wait exit callback, Base Sepolia | 601,035 | 0.0000045 ETH |
-| Adapter exit callback, Ethereum Sepolia | 238,069 | 0.0000000000082 ETH, at Sepolia's 21-wei gas price |
+| Watcher handles one queued change | | about 0.0135 lREACT on each of the three runs |
+| Penalty exit callback, Base Sepolia | 526,397 | 0.0000038 ETH from the exit, about 1.2 times gas at the chain's gas price |
+| Shorter-wait exit callback, Base Sepolia | 601,023 | 0.0000045 ETH |
+| Adapter exit callback, Ethereum Sepolia | 238,057 | 0.0000000000057 ETH, at Sepolia's gas price of a few wei |
 
 ## Limits
 
@@ -192,8 +191,8 @@ The following figures come from the earlier deployment.
 - **No waiting period, no head start.** If a vault has no wait on a change, the exit happens just after it rather than before.
 - **Borrowed cash stays.** It can't be taken out by anyone, so a partial exit leaves it in the vault.
 - **Market adapters only.** Only Morpho market adapters are pulled from at a penalty. Money behind other kinds of adapter is reached only through the vault's own redeem.
-- **Watcher capacity.** One reaction scans a vault's active exits and requests callbacks for matching triggers. Omni caps a reaction at 900,000 gas. If a large vault exceeds that cap, its callback requests in that transaction revert together. This branch has no measured live capacity. [Reactive gas limits](https://dev.reactive.network/economy#gas-limits)
-- **Gas limit.** The callback carries 3,000,000 gas. On Steakhouse High Yield USDC, which has 22 markets, a redeem used about 660,000 and a penalty exit about 1,900,000. A vault with many more markets may need more. On the two-market test vault, the penalty exit used 526,409 and the shorter-wait exit 601,035.
+- **Watcher capacity.** One reaction scans a vault's active exits and requests callbacks for matching triggers. Omni caps a reaction at 900,000 gas. If a large vault exceeds that cap, its callback requests in that transaction revert together. Live capacity beyond one exit per vault has not been measured. [Reactive gas limits](https://dev.reactive.network/economy#gas-limits)
+- **Gas limit.** The callback carries 3,000,000 gas. On Steakhouse High Yield USDC, which has 22 markets, a redeem used about 660,000 and a penalty exit about 1,900,000. A vault with many more markets may need more. On the two-market test vault, the penalty exit used 526,397 and the shorter-wait exit 601,023.
 - **Coverage starts when the subscription is active.** The watcher skips submissions older than the last activation of that exit's trigger. Check the queue yourself when registering, resuming or recovering from debt.
 - **You leave immediately.** The curator might still withdraw the change. Re-depositing is up to you.
 - **Vault V2 only.** Older MetaMorpho (V1) vaults announce a new cap with a market id, not the collateral token.
